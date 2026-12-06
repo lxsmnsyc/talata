@@ -8,6 +8,7 @@ export default defineConfig({
     'src/math.ts',
     'src/directive.ts',
     'src/mdx.ts',
+    'src/cjk-friendly.ts',
   ],
   platform: 'neutral',
   target: 'es2020',

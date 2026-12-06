@@ -42,18 +42,35 @@ function parseRun(state: InlineState): boolean {
   const canOpen = marker === ASTERISK ? open : open && (before !== OTHER || !close);
   const canClose = marker === ASTERISK ? close : close && (after !== OTHER || !open);
   state.pos = pos;
+  emitRun(state, marker, start, pos, canOpen, canClose);
+  return true;
+}
+
+/**
+ * Emits the run of `marker` from `start` to `end`: plain text when it can
+ * neither open nor close, else a text node with a delimiter on the stack.
+ * Shared by emphasis, strikethrough and `talata/cjk-friendly`.
+ */
+export function emitRun(
+  state: InlineState,
+  marker: number,
+  start: number,
+  end: number,
+  canOpen: boolean,
+  canClose: boolean,
+): void {
+  const text = state.source.text;
   if (!canOpen && !canClose) {
-    appendText(state, text.slice(start, pos), start, pos);
-    return true;
+    appendText(state, text.slice(start, end), start, end);
+    return;
   }
   const node: Text = {
     type: 'text',
-    value: text.slice(start, pos),
-    position: { start: point(state.source, start), end: point(state.source, pos) },
+    value: text.slice(start, end),
+    position: { start: point(state.source, start), end: point(state.source, end) },
   };
   pushNode(state, node);
-  state.delimiters.push({ marker, node, start, end: pos, canOpen, canClose, active: true });
-  return true;
+  state.delimiters.push({ marker, node, start, end, canOpen, canClose, active: true });
 }
 
 /**
@@ -542,7 +559,7 @@ export function resolveAttentionFirst(state: InlineState, bottom: number): void 
   delimiters.length = bottom;
 }
 
-function resolveEmphasis(state: InlineState, bottom: number): void {
+export function resolveEmphasis(state: InlineState, bottom: number): void {
   if (state.delimiters.length <= bottom) {
     return;
   }

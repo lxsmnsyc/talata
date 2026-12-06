@@ -69,6 +69,7 @@ const known = new Set([
   '--no-corpus',
   '--timeout-ms',
   '--acorn',
+  '--cjk',
 ]);
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
@@ -81,6 +82,9 @@ for (let i = 0; i < args.length; i++) {
 // Read by test/parsers.ts, here and in the workers.
 if (args.includes('--acorn')) {
   process.env.TALATA_FUZZ_ACORN = '1';
+}
+if (args.includes('--cjk')) {
+  process.env.TALATA_FUZZ_CJK = '1';
 }
 
 // The sources guard their test counters with this flag, which the bundler

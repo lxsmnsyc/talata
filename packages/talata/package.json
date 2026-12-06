@@ -91,6 +91,17 @@
       },
       "default": "./dist/mdx.js"
     },
+    "./cjk-friendly": {
+      "import": {
+        "types": "./dist/cjk-friendly.d.ts",
+        "default": "./dist/cjk-friendly.js"
+      },
+      "require": {
+        "types": "./dist/cjk-friendly.d.cts",
+        "default": "./dist/cjk-friendly.cjs"
+      },
+      "default": "./dist/cjk-friendly.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -112,6 +123,7 @@
     "acorn": "^8.19.0",
     "acorn-jsx": "^5.3.2",
     "commonmark-spec": "^0.31.2",
+    "get-east-asian-width": "^1.7.0",
     "hast-util-to-html": "^9.0.5",
     "mdast-util-directive": "^3.1.1",
     "mdast-util-from-markdown": "^2.0.2",
@@ -120,6 +132,9 @@
     "mdast-util-math": "^3.0.0",
     "mdast-util-mdx": "^3.0.0",
     "mdast-util-to-hast": "^13.2.0",
+    "micromark-extension-cjk-friendly": "^2.0.2",
+    "micromark-extension-cjk-friendly-gfm-strikethrough": "^2.0.1",
+    "micromark-extension-cjk-friendly-util": "^3.0.1",
     "micromark-extension-directive": "^4.0.0",
     "micromark-extension-frontmatter": "^2.0.0",
     "micromark-extension-gfm": "^3.0.0",

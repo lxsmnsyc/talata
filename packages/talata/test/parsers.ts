@@ -15,12 +15,15 @@ import { math } from 'micromark-extension-math';
 import { mdxFromMarkdown } from 'mdast-util-mdx';
 import { mdx } from 'micromark-extension-mdx';
 import { mdxjs } from 'micromark-extension-mdxjs';
+import { cjkFriendlyExtension } from 'micromark-extension-cjk-friendly';
+import { gfmStrikethroughCjkFriendly } from 'micromark-extension-cjk-friendly-gfm-strikethrough';
 import { Parser } from 'acorn';
 import type { Options as AcornOptions } from 'acorn';
 import acornJsx from 'acorn-jsx';
 import { fromMarkdown } from '../src';
 import { directive as talataDirective } from '../src/directive';
 import type { Extension } from '../src/ext/api';
+import { cjkFriendly as talataCjkFriendly } from '../src/cjk-friendly';
 import { frontmatter as talataFrontmatter } from '../src/frontmatter';
 import { math as talataMath } from '../src/math';
 import { MdxError, mdx as talataMdx } from '../src/mdx';
@@ -43,7 +46,7 @@ export const ready = {
   },
 };
 
-export type ExtensionName = 'frontmatter' | 'math' | 'directive' | 'mdx';
+export type ExtensionName = 'frontmatter' | 'math' | 'directive' | 'mdx' | 'cjkFriendly';
 
 /** Options a test may pass to an extension. Both sides get the same value. */
 export interface ExtensionOptions {
@@ -72,6 +75,7 @@ type MdastExtensions = NonNullable<ReferenceOptions['mdastExtensions']>;
 function referenceExtensions(
   names: readonly ExtensionName[],
   options: ExtensionOptions,
+  useGfm: boolean,
 ): { extensions: SyntaxExtensions; mdastExtensions: MdastExtensions } {
   const extensions: SyntaxExtensions = [];
   const mdastExtensions: MdastExtensions = [];
@@ -85,6 +89,12 @@ function referenceExtensions(
     } else if (name === 'directive') {
       extensions.push(directive());
       mdastExtensions.push(directiveFromMarkdown());
+    } else if (name === 'cjkFriendly') {
+      // The strikethrough part must come after gfm(), which it does here.
+      extensions.push(cjkFriendlyExtension());
+      if (useGfm) {
+        extensions.push(gfmStrikethroughCjkFriendly());
+      }
     } else {
       const settings = mdxOptions(options);
       if (settings?.acorn === undefined) {
@@ -118,6 +128,8 @@ export function talataExtensions(
       result.push(talataMath(options.math));
     } else if (name === 'directive') {
       result.push(talataDirective());
+    } else if (name === 'cjkFriendly') {
+      result.push(talataCjkFriendly());
     } else {
       result.push(talataMdx(mdxOptions(options)));
     }
@@ -166,7 +178,7 @@ export function parseReference(
   names: readonly ExtensionName[] = [],
   options: ExtensionOptions = {},
 ): Root {
-  const added = referenceExtensions(names, options);
+  const added = referenceExtensions(names, options, useGfm);
   if (!useGfm && names.length === 0) {
     return reference(value);
   }

@@ -95,12 +95,13 @@ const tree = fromMarkdown(value, {
 });
 ```
 
-| Subpath              | Factory                 | Same tree as                                                 | Options                                                                                                                              |
-| -------------------- | ----------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `talata/frontmatter` | `frontmatter(options?)` | `micromark-extension-frontmatter` + `mdast-util-frontmatter` | The same as the reference: `'yaml'`, `'toml'`, or matter objects with `type`, `marker` or `fence`, and `anywhere`. Default `'yaml'`. |
-| `talata/math`        | `math(options?)`        | `micromark-extension-math` + `mdast-util-math`               | `{ singleDollarTextMath }`, default `true`.                                                                                          |
-| `talata/directive`   | `directive()`           | `micromark-extension-directive` + `mdast-util-directive`     | None, as in the reference.                                                                                                           |
-| `talata/mdx`         | `mdx(options?)`         | `micromark-extension-mdx` or `-mdxjs` + `mdast-util-mdx`     | `{ acorn, acornOptions }`, as `micromark-extension-mdxjs`. Without `acorn`, braces are counted.                                      |
+| Subpath               | Factory                 | Same tree as                                                          | Options                                                                                                                              |
+| --------------------- | ----------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `talata/frontmatter`  | `frontmatter(options?)` | `micromark-extension-frontmatter` + `mdast-util-frontmatter`          | The same as the reference: `'yaml'`, `'toml'`, or matter objects with `type`, `marker` or `fence`, and `anywhere`. Default `'yaml'`. |
+| `talata/math`         | `math(options?)`        | `micromark-extension-math` + `mdast-util-math`                        | `{ singleDollarTextMath }`, default `true`.                                                                                          |
+| `talata/directive`    | `directive()`           | `micromark-extension-directive` + `mdast-util-directive`              | None, as in the reference.                                                                                                           |
+| `talata/mdx`          | `mdx(options?)`         | `micromark-extension-mdx` or `-mdxjs` + `mdast-util-mdx`              | `{ acorn, acornOptions }`, as `micromark-extension-mdxjs`. Without `acorn`, braces are counted.                                      |
+| `talata/cjk-friendly` | `cjkFriendly()`         | `micromark-extension-cjk-friendly`, + `-gfm-strikethrough` with `gfm` | None, as in the reference.                                                                                                           |
 
 The unified plugin takes the same option: `.use(talata, { gfm: true, extensions: [frontmatter(), math(), directive(), mdx()] })`. To serialize with `remark-stringify`, keep `remark-frontmatter`, `remark-math`, `remark-directive` and `remark-mdx` in the pipeline for their serializer rules, as with `remark-gfm`.
 
@@ -124,6 +125,19 @@ const tree = processor.parse(
 Remove `remark-parse` and `remark-directive` from the pipeline. Plugins that read directive nodes, such as the ones that turn them into hast, keep working because the tree is the same. Steps and a before and after example: [migration guide](../../docs/migration.md#directives).
 
 The content of a container directive is parsed as a document of its own, after the text around it, as `micromark-extension-directive` does. Quote prefixes and footnote indents of the containers around the directive take part the same way.
+
+### CJK-friendly emphasis
+
+In CommonMark, `**` next to Chinese, Japanese or Korean punctuation often does not open or close: `**「強調」**です` stays plain text. `cjkFriendly()` uses the delimiter rules of [markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) instead, so that input gives `strong`. It replaces `remark-cjk-friendly`, and with `gfm: true` also `remark-cjk-friendly-gfm-strikethrough`. The tree matches `micromark-extension-cjk-friendly` 2.0.2 and `micromark-extension-cjk-friendly-gfm-strikethrough` 2.0.1.
+
+```js
+import { fromMarkdown } from 'talata';
+import { cjkFriendly } from 'talata/cjk-friendly';
+
+const tree = fromMarkdown('**「強調」**です', { extensions: [cjkFriendly()] });
+```
+
+Text without CJK characters or variation selectors parses as without the extension, with one exception from the reference: with GFM, an email literal cannot start with `_` that follows a letter (`漢_a@b.c` links only `a@b.c`).
 
 ### MDX
 

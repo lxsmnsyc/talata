@@ -397,6 +397,36 @@ const markdown = String(
 
 `talata/unified` ignores the parser settings that `remark-gfm`, `remark-frontmatter` and `remark-math` register. If you keep `remark-gfm` but leave out `{ gfm: true }`, nothing parses GFM, and a table becomes a paragraph.
 
+## CJK-friendly emphasis
+
+`cjkFriendly()` from `talata/cjk-friendly` replaces `micromark-extension-cjk-friendly` and, with GFM, `micromark-extension-cjk-friendly-gfm-strikethrough`. In a unified pipeline it replaces `remark-cjk-friendly` and `remark-cjk-friendly-gfm-strikethrough`.
+
+Before:
+
+```js before
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfmFromMarkdown } from 'mdast-util-gfm';
+import { gfm } from 'micromark-extension-gfm';
+import { cjkFriendlyExtension } from 'micromark-extension-cjk-friendly';
+import { gfmStrikethroughCjkFriendly } from 'micromark-extension-cjk-friendly-gfm-strikethrough';
+
+const tree = fromMarkdown(value, {
+  extensions: [gfm(), cjkFriendlyExtension(), gfmStrikethroughCjkFriendly()],
+  mdastExtensions: [gfmFromMarkdown()],
+});
+```
+
+After:
+
+```js after
+import { fromMarkdown } from 'talata';
+import { cjkFriendly } from 'talata/cjk-friendly';
+
+const tree = fromMarkdown(value, { gfm: true, extensions: [cjkFriendly()] });
+```
+
+The strikethrough rules follow the `gfm` option, so there is one factory.
+
 ## What does not carry over
 
 - **micromark syntax extensions.** talata does not run micromark. Plugins that add syntax through it do not work, for example `remark-wiki-link`. With the unified plugin, their syntax is parsed as plain Markdown. Plugins that only transform the tree are not affected.
