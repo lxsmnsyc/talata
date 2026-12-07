@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { Root } from 'mdast';
 import { describe, expect, it } from 'vitest';
 import * as talataIndex from '../src/index';
+import * as talataCjkFriendly from '../src/cjk-friendly';
 import * as talataDirective from '../src/directive';
 import * as talataFrontmatter from '../src/frontmatter';
 import * as talataMath from '../src/math';
@@ -44,10 +45,13 @@ const value = [
   '',
   '::youtube[Video]{#a1}',
   '',
+  '**「強調」**です、~~「削除」~~です。',
+  '',
 ].join('\n');
 
 const local: Record<string, unknown> = {
   talata: talataIndex,
+  'talata/cjk-friendly': talataCjkFriendly,
   'talata/directive': talataDirective,
   'talata/frontmatter': talataFrontmatter,
   'talata/math': talataMath,

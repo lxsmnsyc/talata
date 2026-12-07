@@ -378,8 +378,13 @@ function isEscaped(text: string, index: number, rangeStart: number): boolean {
   return count % 2 === 1;
 }
 
-/** An email literal in the atext run around `pos` (micromark's `emailAutolink`). */
-function parseEmail(state: InlineState): boolean {
+/**
+ * An email literal in the atext run around `pos` (micromark's `emailAutolink`).
+ * With `underscoreStarts` false, a run that starts with `_` holds none: an
+ * attention construct tried before the email took the `_`, and every later
+ * character of the run follows atext.
+ */
+function parseEmail(state: InlineState, underscoreStarts: boolean): boolean {
   const pos = state.pos;
   if (emailState === state && pos >= emailFrom && pos <= emailTo) {
     return false;
@@ -404,7 +409,12 @@ function parseEmail(state: InlineState): boolean {
   emailState = state;
   emailFrom = start;
   emailTo = at;
-  if (at === start || at >= end || text.charCodeAt(at) !== AT) {
+  if (
+    at === start ||
+    at >= end ||
+    text.charCodeAt(at) !== AT ||
+    (!underscoreStarts && text.charCodeAt(start) === UNDERSCORE)
+  ) {
     return false;
   }
   // micromark starts an email only after a character that is not atext or
@@ -558,15 +568,24 @@ export function releaseAutolinkMemos(): void {
   emailState = undefined;
 }
 
-function parseAutolinkLiteral(state: InlineState): boolean {
+function parseLiteral(state: InlineState, underscoreStarts: boolean): boolean {
   const code = state.source.text.charCodeAt(state.pos);
   if (code === COLON) {
     return parseProtocol(state);
   }
-  if (parseEmail(state)) {
+  if (parseEmail(state, underscoreStarts)) {
     return true;
   }
   return code === DOT && parseWww(state);
+}
+
+function parseAutolinkLiteral(state: InlineState): boolean {
+  return parseLiteral(state, true);
+}
+
+/** For `talata/cjk-friendly`, whose emphasis runs first at `_`: no email starts with `_`. */
+export function parseAutolinkLiteralAfterAttention(state: InlineState): boolean {
+  return parseLiteral(state, false);
 }
 
 const autolinkLiteral: InlineRule = {

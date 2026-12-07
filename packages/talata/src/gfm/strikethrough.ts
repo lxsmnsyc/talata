@@ -1,11 +1,11 @@
-import type { Delete, PhrasingContent, Text } from 'mdast';
+import type { Delete, PhrasingContent } from 'mdast';
 import type { Delimiter, InlineRule, InlineState } from '../core/inline';
 import { nodeIndex } from '../core/inline';
 import { point } from '../core/source';
 import { OTHER, PUNCTUATION, WHITESPACE, classifyCharacter } from '../inline/classify';
-import { resolveAttentionFirst } from '../inline/emphasis';
+import { emitRun, resolveAttentionFirst } from '../inline/emphasis';
 import { workSteps } from '../inline/lines';
-import { appendText, mergeText, pushNode } from '../inline/text';
+import { appendText, mergeText } from '../inline/text';
 
 // GFM strikethrough: `~a~` and `~~a~~`, as micromark-extension-gfm-strikethrough
 // reads them. A run of one or two tildes is a delimiter; a closer pairs with
@@ -30,7 +30,11 @@ function record(state: InlineState, attention: boolean): void {
   state.attentionFirst ??= attention;
 }
 
-function parseTildes(state: InlineState): boolean {
+/**
+ * Moves `state.pos` past the run of tildes at `state.pos` and returns its
+ * end. A run of three or more is text, emitted here, and the result is -1.
+ */
+export function takeTildes(state: InlineState): number {
   const text = state.source.text;
   const start = state.pos;
   const end = state.end;
@@ -42,9 +46,20 @@ function parseTildes(state: InlineState): boolean {
   if (pos - start > 2) {
     // Three or more tildes are text. micromark fails on each of them.
     appendText(state, text.slice(start, pos), start, pos);
-    return true;
+    return -1;
   }
   record(state, false);
+  return pos;
+}
+
+function parseTildes(state: InlineState): boolean {
+  const text = state.source.text;
+  const start = state.pos;
+  const end = state.end;
+  const pos = takeTildes(state);
+  if (pos === -1) {
+    return true;
+  }
   // The edges of a range count as whitespace, like line endings.
   const before =
     start === state.ranges[state.range]
@@ -53,17 +68,7 @@ function parseTildes(state: InlineState): boolean {
   const after = pos === end ? WHITESPACE : classifyCharacter(text.charCodeAt(pos));
   const canOpen = after === OTHER || (after === PUNCTUATION && before !== OTHER);
   const canClose = before === OTHER || (before === PUNCTUATION && after !== OTHER);
-  if (!canOpen && !canClose) {
-    appendText(state, text.slice(start, pos), start, pos);
-    return true;
-  }
-  const node: Text = {
-    type: 'text',
-    value: text.slice(start, pos),
-    position: { start: point(state.source, start), end: point(state.source, pos) },
-  };
-  pushNode(state, node);
-  state.delimiters.push({ marker: TILDE, node, start, end: pos, canOpen, canClose, active: true });
+  emitRun(state, TILDE, start, pos, canOpen, canClose);
   return true;
 }
 
@@ -227,7 +232,7 @@ function hasTilde(delimiters: Delimiter[], bottom: number): boolean {
   return false;
 }
 
-function resolveStrikethrough(state: InlineState, bottom: number): void {
+export function resolveStrikethrough(state: InlineState, bottom: number): void {
   const emphasisFirst = bottom === 0 && state.attentionFirst === true;
   if (bottom === 0) {
     // Later resolves with bottom 0 (inside pairs) see no order, as before.

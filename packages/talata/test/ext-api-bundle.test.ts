@@ -7,7 +7,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const names = ['frontmatter', 'math', 'directive', 'mdx'];
+const names = ['frontmatter', 'math', 'directive', 'mdx', 'cjk-friendly'];
+
+// The factory a subpath exports: `cjk-friendly` exports `cjkFriendly`.
+function factoryName(name: string): string {
+  return name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
 const build = { out: '' };
 
 beforeAll(() => {
@@ -67,7 +72,7 @@ describe('subpath entries', () => {
       const esm: unknown = await import(pathToFileURL(join(build.out, `${name}.js`)).href);
       const cjs: unknown = createRequire(import.meta.url)(join(build.out, `${name}.cjs`));
       for (const mod of [esm, cjs]) {
-        const factory: unknown = Reflect.get(Object(mod), name);
+        const factory: unknown = Reflect.get(Object(mod), factoryName(name));
         expect(typeof factory).toBe('function');
         if (typeof factory !== 'function') {
           throw new TypeError(`${name} is not exported`);
