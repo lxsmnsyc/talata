@@ -26,6 +26,10 @@ export function lineContent(line: Line, columns: number): string {
   return value;
 }
 
+function continuesCode(_state: BlockState, line: Line): boolean {
+  return line.blank || line.indent >= 4;
+}
+
 class OpenIndentedCode implements OpenBlock {
   name = 'codeIndented';
   isContainer = false;
@@ -38,16 +42,13 @@ class OpenIndentedCode implements OpenBlock {
   value: string;
   /** Blank lines that may still turn out to be trailing. */
   pending = '';
+  continue: (state: BlockState, line: Line) => boolean = continuesCode;
 
   constructor(start: number, end: number, value: string) {
     this.start = start;
     this.end = end;
     this.last = end;
     this.value = value;
-  }
-
-  continue(_state: BlockState, line: Line): boolean {
-    return line.blank || line.indent >= 4;
   }
 
   addLine(state: BlockState, line: Line): void {
