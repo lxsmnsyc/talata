@@ -31,7 +31,7 @@ const gfmTree = fromMarkdown('| a | b |\n| - | - |\n| 1 | 2 |', { gfm: true });
 | ------ | --------- | ------- | ------------------------------------------------------------------------------ |
 | `gfm`  | `boolean` | `false` | Parse GFM: tables, strikethrough, literal autolinks, task lists and footnotes. |
 
-Without `gfm`, the tree equals `fromMarkdown(value)` from `mdast-util-from-markdown`. With `gfm: true`, it equals:
+Without `gfm`, the tree equals `fromMarkdown(value)` from `mdast-util-from-markdown`, apart from a few [listed differences](#differences-from-the-reference). With `gfm: true`, it equals:
 
 ```js
 import { fromMarkdown } from 'mdast-util-from-markdown';
@@ -246,11 +246,22 @@ Each extension adds to a bundle only when imported: `talata/frontmatter` is 1.3 
 
 - Every CommonMark 0.31.2 spec example and every GFM spec example, with and without GFM, gives the same tree as the reference.
 - Every file of the benchmark corpus gives the same tree, positions included.
-- A differential fuzzer compares talata with the reference on generated documents. Two runs of 1,000,000 documents each found no difference: one with GFM, frontmatter, math, directives and `mdx({ acorn })` on, one with the same extensions and `mdx()` without acorn.
+- Emphasis gives the same HTML as `commonmark.js` on every text of 3 to 7 characters over `*`, `_`, a letter, a period and a space, and on 20,000 random texts with longer runs.
+- A differential fuzzer compares talata with the reference on generated documents: @@FUZZ@@
+
+In these tests, the reference has one patch: its emphasis uses the length of the whole delimiter run in the rule of 3, as the spec says (`patches/` in the repository).
 
 ## Differences from the reference
 
-talata matches the reference, not the spec, where the two disagree. Cases that may surprise you, all of which talata reproduces:
+In emphasis, talata follows the CommonMark spec where the reference does not. The spec's [rule of 3](https://spec.commonmark.org/0.31.2/#can-open-emphasis) compares the lengths of whole delimiter runs. The reference compares what is left of the runs after earlier pairs ([micromark#284](https://github.com/micromark/micromark/issues/284)). `3*4=*12**` gives `3*4=<em>12</em>*` in talata, as in `commonmark.js`, and `3<em>4=<em>12</em></em>` in the reference.
+
+These cases still follow the reference and not the spec:
+
+- After indented code, or in a block quote right after a paragraph, a numbered list must start with 1 and an empty list item starts no list (`    a\n2. b`, `a\n> 2. b`). The spec has these limits only for a list that interrupts a paragraph.
+- A kind 7 HTML line after a paragraph in a block quote or list item ends the container (`> a\n<b>`). In the spec, it continues the paragraph.
+- A code span keeps the spaces at the start of a line that holds its closing backticks (`` ` a\n ` ``).
+
+Other cases that may surprise you, all of which talata reproduces from the reference:
 
 - Kind 7 HTML on a lazy line stays inside its containers.
 - Indented code on a lazy line is one line long.

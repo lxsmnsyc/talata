@@ -1,0 +1,22 @@
+diff --git a/dist/ext/attention.js b/dist/ext/attention.js
+index 28d32bb8038305c47f5ae29b464c528974738e35..e6b3b392fda8535c4646ff4a31d210feb1303141 100644
+--- a/dist/ext/attention.js
++++ b/dist/ext/attention.js
+@@ -22,7 +22,7 @@ function resolveAllAttention(events, context) {
+ 	while (++index < events.length) if (events[index][0] === "enter" && events[index][1].type === "attentionSequence" && events[index][1]._close) {
+ 		open = index;
+ 		while (open--) if (events[open][0] === "exit" && events[open][1].type === "attentionSequence" && events[open][1]._open && context.sliceSerialize(events[open][1]).charCodeAt(0) === context.sliceSerialize(events[index][1]).charCodeAt(0)) {
+-			if ((events[open][1]._close || events[index][1]._open) && (events[index][1].end.offset - events[index][1].start.offset) % 3 && !((events[open][1].end.offset - events[open][1].start.offset + events[index][1].end.offset - events[index][1].start.offset) % 3)) continue;
++			if ((events[open][1]._close || events[index][1]._open) && events[index][1]._size % 3 && !((events[open][1]._size + events[index][1]._size) % 3)) continue;
+ 			use = events[open][1].end.offset - events[open][1].start.offset > 1 && events[index][1].end.offset - events[index][1].start.offset > 1 ? 2 : 1;
+ 			const start = { ...events[open][1].end };
+ 			const end = { ...events[index][1].start };
+@@ -174,6 +174,8 @@ function tokenizeAttention(effects, ok$1) {
+ 			return inside;
+ 		}
+ 		const token = effects.exit("attentionSequence");
++		// The rule of 3 uses the length of the whole run (CommonMark rules 9 and 10).
++		token._size = token.end.offset - token.start.offset;
+ 		const next = isCodeHighSurrogate(code) ? tryGetGenuineNextCode(code, now(), sliceSerialize) : code;
+ 		const after = classifyCharacter(next);
+ 		ok(attentionMarkers, "expected `attentionMarkers` to be populated");

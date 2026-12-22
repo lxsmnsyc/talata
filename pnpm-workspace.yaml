@@ -5,3 +5,6 @@ linkWorkspacePackages: true
 preferWorkspacePackages: true
 allowBuilds:
   esbuild: true
+patchedDependencies:
+  micromark-core-commonmark@2.0.4: patches/micromark-core-commonmark@2.0.4.patch
+  micromark-extension-cjk-friendly@2.0.2: patches/micromark-extension-cjk-friendly@2.0.2.patch

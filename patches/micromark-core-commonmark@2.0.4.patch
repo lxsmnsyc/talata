@@ -1,0 +1,51 @@
+diff --git a/dev/lib/attention.js b/dev/lib/attention.js
+index 93c32c5dae3206f1e567d8807ef18074e759230d..dd1518a2bdf03766545b76d88e7c9a320a89b6c9 100644
+--- a/dev/lib/attention.js
++++ b/dev/lib/attention.js
+@@ -66,14 +66,7 @@ function resolveAllAttention(events, context) {
+           // then don’t match.
+           if (
+             (events[open][1]._close || events[index][1]._open) &&
+-            (events[index][1].end.offset - events[index][1].start.offset) % 3 &&
+-            !(
+-              (events[open][1].end.offset -
+-                events[open][1].start.offset +
+-                events[index][1].end.offset -
+-                events[index][1].start.offset) %
+-              3
+-            )
++            events[index][1]._size % 3 && !((events[open][1]._size + events[index][1]._size) % 3)
+           ) {
+             continue
+           }
+@@ -241,6 +234,8 @@ function tokenizeAttention(effects, ok) {
+     }
+ 
+     const token = effects.exit('attentionSequence')
++    // The rule of 3 uses the length of the whole run (CommonMark rules 9 and 10).
++    token._size = token.end.offset - token.start.offset
+ 
+     // To do: next major: move this to resolver, just like `markdown-rs`.
+     const after = classifyCharacter(code)
+diff --git a/lib/attention.js b/lib/attention.js
+index 4ad162d3eb078120a83a6f3088dcd7070ee361db..43e9842f39a54cd272ac58c76705ee94d40d488a 100644
+--- a/lib/attention.js
++++ b/lib/attention.js
+@@ -52,7 +52,7 @@ function resolveAllAttention(events, context) {
+           // and the close size *is not* a multiple of three,
+           // but the sum of the opening and closing size *is* multiple of three,
+           // then don’t match.
+-          if ((events[open][1]._close || events[index][1]._open) && (events[index][1].end.offset - events[index][1].start.offset) % 3 && !((events[open][1].end.offset - events[open][1].start.offset + events[index][1].end.offset - events[index][1].start.offset) % 3)) {
++          if ((events[open][1]._close || events[index][1]._open) && events[index][1]._size % 3 && !((events[open][1]._size + events[index][1]._size) % 3)) {
+             continue;
+           }
+ 
+@@ -194,6 +194,8 @@ function tokenizeAttention(effects, ok) {
+       return inside;
+     }
+     const token = effects.exit('attentionSequence');
++    // The rule of 3 uses the length of the whole run (CommonMark rules 9 and 10).
++    token._size = token.end.offset - token.start.offset;
+ 
+     // To do: next major: move this to resolver, just like `markdown-rs`.
+     const after = classifyCharacter(code);

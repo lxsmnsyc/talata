@@ -98,6 +98,7 @@ function openBracket(state: InlineState, start: number, end: number, marker: num
     node,
     start,
     end,
+    size: end - start,
     canOpen: false,
     canClose: false,
     active: true,

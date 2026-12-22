@@ -24,6 +24,8 @@ export interface Delimiter {
   /** Offsets of the run. */
   start: number;
   end: number;
+  /** Length of the whole run. `start` and `end` move as pairs take markers; this does not. */
+  size: number;
   canOpen: boolean;
   canClose: boolean;
   active: boolean;
