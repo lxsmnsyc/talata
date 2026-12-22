@@ -1,6 +1,6 @@
 # Migrate to talata
 
-talata returns the same mdast tree as `mdast-util-from-markdown`, positions included. Moving a project over means changing how the parser is called. Everything that reads the tree keeps working.
+talata returns the same mdast tree as `mdast-util-from-markdown`, positions included. Where that parser differs from the CommonMark spec, talata [follows the spec](#known-differences). Moving a project over means changing how the parser is called. Everything that reads the tree keeps working.
 
 This guide covers four starting points:
 
@@ -449,7 +449,7 @@ A few inputs give a tree that differs from the reference:
 
 ## Check your output
 
-The trees are the same by design. A comparison on your own files shows it for your documents. This function compares both parsers on one string:
+The trees are the same except for the [known differences](#known-differences). A comparison on your own files shows it for your documents. This function compares both parsers on one string:
 
 ```js check
 import { deepStrictEqual } from 'node:assert';
@@ -470,6 +470,6 @@ function compare(source) {
 compare(value);
 ```
 
-Call `compare` with the content of each of your `.md` files, and pass the same extensions to both sides. `deepStrictEqual` compares positions too. When it throws, the error shows the first difference. Please open an issue with that input.
+Call `compare` with the content of each of your `.md` files, and pass the same extensions to both sides. `deepStrictEqual` compares positions too. When it throws, the error shows the first difference. When the README does not list that difference, please open an issue with the input.
 
 To check a whole pipeline, compare the HTML or Markdown that it writes with the output of the `remark-parse` pipeline from the "Before" examples.

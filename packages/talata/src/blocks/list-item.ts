@@ -6,8 +6,8 @@ import type { Line } from '../core/line';
 import { point } from '../core/source';
 import {
   closeAtNewContainer,
-  isFlow,
   getContentEndLine,
+  isFlow,
   lastChildEnd,
   linkChild,
   parentQuoteLine,

@@ -1,8 +1,8 @@
 # talata
 
-A fast Markdown parser written in TypeScript. It returns the same [mdast](https://github.com/syntax-tree/mdast) tree as [`mdast-util-from-markdown`](https://github.com/syntax-tree/mdast-util-from-markdown), positions included. It covers CommonMark and GitHub Flavored Markdown (GFM), and parses about 18 to 21 times faster.
+A fast Markdown parser written in TypeScript. It returns the same [mdast](https://github.com/syntax-tree/mdast) tree as [`mdast-util-from-markdown`](https://github.com/syntax-tree/mdast-util-from-markdown), positions included. Where that parser differs from the CommonMark spec, talata [follows the spec](#differences-from-the-reference). It covers CommonMark and GitHub Flavored Markdown (GFM), and parses about 18 to 21 times faster.
 
-Because the tree is the same, everything that reads mdast keeps working: remark plugins that transform the tree, `remark-rehype`, `mdast-util-to-hast`, `remark-stringify` and your own code.
+The tree has the same nodes and fields, so everything that reads mdast keeps working: remark plugins that transform the tree, `remark-rehype`, `mdast-util-to-hast`, `remark-stringify` and your own code.
 
 The name is Tagalog for "paragraph".
 
@@ -128,7 +128,7 @@ The content of a container directive is parsed as a document of its own, after t
 
 ### CJK-friendly emphasis
 
-In CommonMark, `**` next to Chinese, Japanese or Korean punctuation often does not open or close: `**「強調」**です` stays plain text. `cjkFriendly()` uses the delimiter rules of [markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) instead, so that input gives `strong`. It replaces `remark-cjk-friendly`, and with `gfm: true` also `remark-cjk-friendly-gfm-strikethrough`. The tree matches `micromark-extension-cjk-friendly` 2.0.2 and `micromark-extension-cjk-friendly-gfm-strikethrough` 2.0.1.
+In CommonMark, `**` next to Chinese, Japanese or Korean punctuation often does not open or close: `**「強調」**です` stays plain text. `cjkFriendly()` uses the delimiter rules of [markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) instead, so that input gives `strong`. It replaces `remark-cjk-friendly`, and with `gfm: true` also `remark-cjk-friendly-gfm-strikethrough`. The tree matches `micromark-extension-cjk-friendly` 2.0.2 and `micromark-extension-cjk-friendly-gfm-strikethrough` 2.0.1, except for the [cases where talata follows the CommonMark spec](#differences-from-the-reference).
 
 ```js
 import { fromMarkdown } from 'talata';
@@ -246,7 +246,7 @@ Each extension adds to a bundle only when imported: `talata/frontmatter` is 1.3 
 
 - Every CommonMark 0.31.2 spec example and every GFM spec example, with and without GFM, gives the same tree as the reference.
 - Every file of the benchmark corpus gives the same tree, positions included.
-- Emphasis gives the same HTML as `commonmark.js` on every text of 3 to 7 characters over `*`, `_`, a letter, a period and a space, and on 20,000 random texts with longer runs.
+- Emphasis gives the same HTML as `commonmark.js` on the texts of 3 to 7 characters over `*`, `_`, a letter, a period and a space that form one paragraph, and on 20,000 random texts with longer runs.
 - Blocks and links give the same HTML as `commonmark.js` on 8,712 combinations of three container lines and on 20,000 random documents.
 - A differential fuzzer compares talata with the reference on generated documents: @@FUZZ@@
 

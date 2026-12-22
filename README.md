@@ -1,6 +1,6 @@
 # talata
 
-A fast Markdown parser written in TypeScript. It returns the same mdast tree as `mdast-util-from-markdown`, positions included, for CommonMark and GitHub Flavored Markdown. It parses about 18 to 21 times faster. It works as a drop-in parser for remark.
+A fast Markdown parser written in TypeScript. It returns the same mdast tree as `mdast-util-from-markdown`, positions included, for CommonMark and GitHub Flavored Markdown. Where that parser differs from the CommonMark spec, talata follows the spec. It parses about 18 to 21 times faster. It works as a drop-in parser for remark.
 
 ```js
 import { fromMarkdown } from 'talata';
