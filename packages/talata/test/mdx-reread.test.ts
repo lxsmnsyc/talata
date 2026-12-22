@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { parseReference, parseTalata } from './parsers';
 import type { ExtensionName } from './parsers';
+import { measureGrowth } from './timing';
 
 // A flow construct that fails on a later line has its lines read again.
 // When those lines hold a container directive opener, the directive and its
@@ -308,6 +309,9 @@ describe('container directives in re-read MDX lines', () => {
   });
 
   test('re-read directives stay linear', { timeout: 60_000 }, () => {
+    const parse = (text: string): void => {
+      parseTalata(text, false, names);
+    };
     // Each unit holds a directive in the failed lines, closed among them.
     // Most hold a text error, which waits: the transform finds the first
     // across the container directives once.
@@ -327,32 +331,17 @@ describe('container directives in re-read MDX lines', () => {
       expect(parseTalata(small, false, names), JSON.stringify(small)).toEqual(
         parseReference(small, false, names),
       );
-      const best = (repeat: number): number => {
-        const text = unit.repeat(repeat);
-        let fastest = Infinity;
-        for (let run = 0; run < 3; run++) {
-          const start = performance.now();
-          parseTalata(text, false, names);
-          fastest = Math.min(fastest, performance.now() - start);
-        }
-        return fastest;
-      };
-      best(500);
-      expect(best(8000) / best(2000), unit).toBeLessThan(10);
+      const ratio = measureGrowth((repeat) => unit.repeat(repeat), parse, 2000, 10, 3);
+      expect(ratio, unit).toBeLessThan(10);
     }
     // Many directives in one construct: the lines after each fence are read once.
-    const many = '{a\n' + ':::x\nb\n:::\n'.repeat(4000) + '}x\n';
-    const best = (text: string): number => {
-      let fastest = Infinity;
-      for (let run = 0; run < 3; run++) {
-        const start = performance.now();
-        parseTalata(text, false, names);
-        fastest = Math.min(fastest, performance.now() - start);
-      }
-      return fastest;
-    };
-    const quarter = '{a\n' + ':::x\nb\n:::\n'.repeat(1000) + '}x\n';
-    best(quarter);
-    expect(best(many) / best(quarter)).toBeLessThan(10);
+    const ratio = measureGrowth(
+      (size) => '{a\n' + ':::x\nb\n:::\n'.repeat(size) + '}x\n',
+      parse,
+      1000,
+      10,
+      3,
+    );
+    expect(ratio).toBeLessThan(10);
   });
 });

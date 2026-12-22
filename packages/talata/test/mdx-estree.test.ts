@@ -4,6 +4,7 @@ import { fromMarkdown } from '../src';
 import { mdx } from '../src/mdx';
 import { acorn, acornCallbacks, parseReference, parseTalata } from './parsers';
 import type { ExtensionName } from './parsers';
+import { measureGrowth } from './timing';
 
 // `data.estree` of `mdx({ acorn })` against `micromark-extension-mdxjs`
 // with `mdast-util-mdx` (`micromark-util-events-to-acorn` 2.0.3): places
@@ -262,23 +263,15 @@ describe('mdx estree', () => {
     ];
     const extensions = [mdx({ acorn })];
     for (const shape of shapes) {
-      const best = (size: number): number => {
-        const text = shape(size);
-        let fastest = Infinity;
-        for (let run = 0; run < 5; run++) {
-          const start = performance.now();
+      // Linear is 4, quadratic 16.
+      const ratio = measureGrowth(
+        shape,
+        (text) => {
           fromMarkdown(text, { extensions });
-          fastest = Math.min(fastest, performance.now() - start);
-        }
-        return fastest;
-      };
-      best(500);
-      // The lowest of three ratios: one slow sample under load does not
-      // fail it. Linear is 4, quadratic 16.
-      let ratio = Infinity;
-      for (let attempt = 0; attempt < 3 && ratio >= 8; attempt++) {
-        ratio = Math.min(ratio, best(8000) / best(2000));
-      }
+        },
+        2000,
+        8,
+      );
       expect(ratio, shape(1)).toBeLessThan(8);
     }
   });

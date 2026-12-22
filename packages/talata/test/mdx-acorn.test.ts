@@ -4,6 +4,7 @@ import { fromMarkdown } from '../src';
 import { MdxError, mdx } from '../src/mdx';
 import { acorn, corpusFiles, parseReference, parseTalata } from './parsers';
 import type { ExtensionName } from './parsers';
+import { measureGrowth } from './timing';
 import { readFileSync } from 'node:fs';
 
 // `mdx({ acorn })` against `micromark-extension-mdxjs` with
@@ -483,22 +484,20 @@ describe('mdx with acorn', () => {
       '{"}"} {`}`}\n\n',
     ];
     for (const unit of units) {
-      const best = (count: number): number => {
-        const text = unit.repeat(count);
-        let fastest = Infinity;
-        for (let run = 0; run < 3; run++) {
-          const start = performance.now();
+      const ratio = measureGrowth(
+        (count) => unit.repeat(count),
+        (text) => {
           try {
             fromMarkdown(text, { extensions: [mdx({ acorn })] });
           } catch {
             // Errors are fine here; the time is what counts.
           }
-          fastest = Math.min(fastest, performance.now() - start);
-        }
-        return fastest;
-      };
-      best(500);
-      expect(best(8000) / best(2000), JSON.stringify(unit)).toBeLessThan(10);
+        },
+        2000,
+        10,
+        3,
+      );
+      expect(ratio, JSON.stringify(unit)).toBeLessThan(10);
     }
   });
 });

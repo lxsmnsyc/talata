@@ -5,6 +5,7 @@ import { fromMarkdown } from '../src';
 import { frontmatter } from '../src/frontmatter';
 import type { Options } from '../src/frontmatter';
 import { corpusFiles, parseReference, parseTalata } from './parsers';
+import { measureGrowth } from './timing';
 import { describeDiff, firstDiff } from './tree-diff';
 
 // The inputs of REFERENCE come from the tests of micromark-extension-frontmatter
@@ -192,18 +193,14 @@ test('open fences without a closing fence stay linear with anywhere', () => {
     ),
   ).toBeUndefined();
   // Growth, not wall time: four times the input must stay well under the 16x of quadratic.
-  const best = (lines: number): number => {
-    const text = '<<\n'.repeat(lines);
-    let fastest = Infinity;
-    for (let run = 0; run < 5; run++) {
-      const start = performance.now();
+  const ratio = measureGrowth(
+    (lines) => '<<\n'.repeat(lines),
+    (text) => {
       parseTalata(text, false, ['frontmatter'], { frontmatter: options });
-      fastest = Math.min(fastest, performance.now() - start);
-    }
-    return fastest;
-  };
-  best(5000);
-  const ratio = best(120_000) / best(30_000);
+    },
+    30_000,
+    8,
+  );
   expect(ratio).toBeLessThan(8);
 });
 
