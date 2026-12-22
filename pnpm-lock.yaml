@@ -162,6 +162,13 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  mdast-util-from-markdown@2.1.0: f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2
+  micromark-core-commonmark@2.0.4: 39b2b81130a64c6877f295366f994fcda6480aed64f7be5baffcdd1d74077834
+  micromark-extension-cjk-friendly@2.0.2: bf684cc214af14b209c088f0a1f7061ca8ebd4c1e151bb670b33983b1894d1ed
+  micromark-factory-title@2.0.1: 159937bfaec0d117d35108e0c5ada5b87d01ef50786c0d041b47428787859655
+  micromark@4.0.3: 646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640
+
 importers:
 
   .:
@@ -198,13 +205,13 @@ importers:
         version: 18.1.2
       mdast-util-from-markdown:
         specifier: ^2.1.0
-        version: 2.1.0
+        version: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-gfm:
         specifier: ^3.1.0
         version: 3.1.0
       micromark:
         specifier: ^4.0.3
-        version: 4.0.3
+        version: 4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640)
       micromark-extension-gfm:
         specifier: ^3.0.0
         version: 3.0.0
@@ -224,6 +231,9 @@ importers:
       '@mdx-js/mdx':
         specifier: ^3.1.1
         version: 3.1.1
+      '@types/commonmark':
+        specifier: ^0.27.10
+        version: 0.27.10
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
@@ -233,6 +243,9 @@ importers:
       acorn-jsx:
         specifier: ^5.3.2
         version: 5.3.2(acorn@8.19.0)
+      commonmark:
+        specifier: ^0.31.2
+        version: 0.31.2
       commonmark-spec:
         specifier: ^0.31.2
         version: 0.31.2
@@ -247,7 +260,7 @@ importers:
         version: 3.1.1
       mdast-util-from-markdown:
         specifier: ^2.0.2
-        version: 2.1.0
+        version: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-frontmatter:
         specifier: ^2.0.1
         version: 2.0.1
@@ -265,10 +278,10 @@ importers:
         version: 13.2.1
       micromark-extension-cjk-friendly:
         specifier: ^2.0.2
-        version: 2.0.2(micromark-util-types@2.0.3)(micromark@4.0.3)
+        version: 2.0.2(patch_hash=bf684cc214af14b209c088f0a1f7061ca8ebd4c1e151bb670b33983b1894d1ed)(micromark-util-types@2.0.3)(micromark@4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640))
       micromark-extension-cjk-friendly-gfm-strikethrough:
         specifier: ^2.0.1
-        version: 2.0.1(micromark-util-types@2.0.3)(micromark@4.0.3)
+        version: 2.0.1(micromark-util-types@2.0.3)(micromark@4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640))
       micromark-extension-cjk-friendly-util:
         specifier: ^3.0.1
         version: 3.0.1(micromark-util-types@2.0.3)
@@ -970,6 +983,9 @@ packages:
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
+  '@types/commonmark@0.27.10':
+    resolution: {integrity: sha512-iEZobUnvlM+UX5fXWCmC4eQXwCs01Z8Xa1W0VjiWUF/XsNy4BHtskqJ9MyLZVMHbA0ezhyonCDqz3hMvsCm6Hg==}
+
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
 
@@ -1282,6 +1298,10 @@ packages:
   commonmark-spec@0.31.2:
     resolution: {integrity: sha512-vXKxmclzJPymhOJYD26G0oBjVmIcKC8p5m2DvHIq1A1btr1m0r0dT/PzRA5/nwxUbCAPedMNPEoiQE+zvuOcOw==}
 
+  commonmark@0.31.2:
+    resolution: {integrity: sha512-2fRLTyb9r/2835k5cwcAwOj0DEc44FARnMp5veGsJ+mEAZdi52sNopLu07ZyElQUz058H43whzlERDIaaSw4rg==}
+    hasBin: true
+
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
     engines: {node: '>=6.0'}
@@ -1320,6 +1340,10 @@ packages:
   empathic@2.1.0:
     resolution: {integrity: sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw==}
     engines: {node: '>=14'}
+
+  entities@3.0.1:
+    resolution: {integrity: sha512-WiyBqoomrwMdFG1e0kqvASYfnlb0lp8M5o5Fw2OFq1hNZxxcNk8Ik0Xm7LxzBhuidnZB/UtBqVCgUz3kBOP51Q==}
+    engines: {node: '>=0.12'}
 
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
@@ -1637,6 +1661,9 @@ packages:
   mdast-util-to-string@4.0.0:
     resolution: {integrity: sha512-0H44vDimn51F0YwvxSJSm0eCDOJTRlmN0R1yBh4HLj9wiV1Dn0QoXGbvFAWj2hSItVTlCmBF1hqKlIyUBVFLPg==}
 
+  mdurl@1.0.1:
+    resolution: {integrity: sha512-/sKlQJCBYVY9Ers9hqzKou4H6V5UWc/M59TH2dvkt+84itfnq7uFOMLpOiOS4ujvHP4etln18fmIxA5R5fll0g==}
+
   mdurl@2.1.0:
     resolution: {integrity: sha512-1+HBaOx0zi/dQWht8rNv9MYf9qqpqL/kxI0hXImU6Y547zM6Sni8BQibt7ifgMcYtQg41ao3Ivd6cnSM86inpg==}
 
@@ -1788,6 +1815,9 @@ packages:
 
   micromark@4.0.3:
     resolution: {integrity: sha512-oGYfQzHSG5dOMovQcJ3fyTmZlWAWpi0XA0sJwJs+i6OT88o1+Jtw/8z0CmdowSLxGhhFK89rQ/oXph/wN02PNw==}
+
+  minimist@1.2.8:
+    resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
   mitata@1.0.34:
     resolution: {integrity: sha512-Mc3zrtNBKIMeHSCQ0XqRLo1vbdIx1wvFV9c8NJAiyho6AjNfMY8bVhbS12bwciUdd1t4rj8099CH3N3NFahaUA==}
@@ -2656,6 +2686,8 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
+  '@types/commonmark@0.27.10': {}
+
   '@types/debug@4.1.13':
     dependencies:
       '@types/ms': 2.1.0
@@ -2850,6 +2882,12 @@ snapshots:
 
   commonmark-spec@0.31.2: {}
 
+  commonmark@0.31.2:
+    dependencies:
+      entities: 3.0.1
+      mdurl: 1.0.1
+      minimist: 1.2.8
+
   debug@4.4.3:
     dependencies:
       ms: 2.1.3
@@ -2871,6 +2909,8 @@ snapshots:
   dts-resolver@3.0.0: {}
 
   empathic@2.1.0: {}
+
+  entities@3.0.1: {}
 
   entities@7.0.1:
     optional: true
@@ -3183,7 +3223,7 @@ snapshots:
       '@types/unist': 3.0.3
       ccount: 2.0.1
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
       micromark-util-character: 2.1.1
       parse-entities: 4.0.2
@@ -3199,14 +3239,14 @@ snapshots:
       unist-util-is: 6.0.1
       unist-util-visit-parents: 6.1.0
 
-  mdast-util-from-markdown@2.1.0:
+  mdast-util-from-markdown@2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2):
     dependencies:
       '@types/mdast': 4.0.4
       '@types/unist': 3.0.3
       decode-named-character-reference: 1.3.0
       devlop: 1.1.0
       mdast-util-to-string: 4.0.0
-      micromark: 4.0.3
+      micromark: 4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640)
       micromark-util-decode-numeric-character-reference: 2.0.2
       micromark-util-decode-string: 2.0.1
       micromark-util-normalize-identifier: 2.0.1
@@ -3221,7 +3261,7 @@ snapshots:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       escape-string-regexp: 5.0.0
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
       micromark-extension-frontmatter: 2.0.0
     transitivePeerDependencies:
@@ -3239,7 +3279,7 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
       micromark-util-normalize-identifier: 2.0.1
     transitivePeerDependencies:
@@ -3248,7 +3288,7 @@ snapshots:
   mdast-util-gfm-strikethrough@2.0.1:
     dependencies:
       '@types/mdast': 4.0.4
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
     transitivePeerDependencies:
       - supports-color
@@ -3258,7 +3298,7 @@ snapshots:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       markdown-table: 3.0.4
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
     transitivePeerDependencies:
       - supports-color
@@ -3267,14 +3307,14 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
     transitivePeerDependencies:
       - supports-color
 
   mdast-util-gfm@3.1.0:
     dependencies:
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-gfm-autolink-literal: 2.0.1
       mdast-util-gfm-footnote: 2.1.0
       mdast-util-gfm-strikethrough: 2.0.1
@@ -3290,7 +3330,7 @@ snapshots:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       longest-streak: 3.1.0
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
       unist-util-remove-position: 5.0.0
     transitivePeerDependencies:
@@ -3302,7 +3342,7 @@ snapshots:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
     transitivePeerDependencies:
       - supports-color
@@ -3315,7 +3355,7 @@ snapshots:
       '@types/unist': 3.0.3
       ccount: 2.0.1
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
       parse-entities: 4.0.2
       stringify-entities: 4.0.4
@@ -3326,7 +3366,7 @@ snapshots:
 
   mdast-util-mdx@3.0.0:
     dependencies:
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-mdx-expression: 2.0.1
       mdast-util-mdx-jsx: 3.2.1
       mdast-util-mdxjs-esm: 2.0.1
@@ -3340,7 +3380,7 @@ snapshots:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       mdast-util-to-markdown: 2.2.0
     transitivePeerDependencies:
       - supports-color
@@ -3380,16 +3420,18 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
 
+  mdurl@1.0.1: {}
+
   mdurl@2.1.0: {}
 
-  micromark-core-commonmark@2.0.4:
+  micromark-core-commonmark@2.0.4(patch_hash=39b2b81130a64c6877f295366f994fcda6480aed64f7be5baffcdd1d74077834):
     dependencies:
       decode-named-character-reference: 1.3.0
       devlop: 1.1.0
       micromark-factory-destination: 2.0.1
       micromark-factory-label: 2.0.1
       micromark-factory-space: 2.1.0
-      micromark-factory-title: 2.0.1
+      micromark-factory-title: 2.0.1(patch_hash=159937bfaec0d117d35108e0c5ada5b87d01ef50786c0d041b47428787859655)
       micromark-factory-whitespace: 2.0.1
       micromark-util-character: 2.1.1
       micromark-util-chunked: 2.0.1
@@ -3402,11 +3444,11 @@ snapshots:
       micromark-util-symbol: 2.0.1
       micromark-util-types: 2.0.3
 
-  micromark-extension-cjk-friendly-gfm-strikethrough@2.0.1(micromark-util-types@2.0.3)(micromark@4.0.3):
+  micromark-extension-cjk-friendly-gfm-strikethrough@2.0.1(micromark-util-types@2.0.3)(micromark@4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640)):
     dependencies:
       devlop: 1.1.0
       get-east-asian-width: 1.7.0
-      micromark: 4.0.3
+      micromark: 4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640)
       micromark-extension-cjk-friendly-util: 3.0.1(micromark-util-types@2.0.3)
       micromark-util-character: 2.1.1
       micromark-util-chunked: 2.0.1
@@ -3423,10 +3465,10 @@ snapshots:
     optionalDependencies:
       micromark-util-types: 2.0.3
 
-  micromark-extension-cjk-friendly@2.0.2(micromark-util-types@2.0.3)(micromark@4.0.3):
+  micromark-extension-cjk-friendly@2.0.2(patch_hash=bf684cc214af14b209c088f0a1f7061ca8ebd4c1e151bb670b33983b1894d1ed)(micromark-util-types@2.0.3)(micromark@4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640)):
     dependencies:
       devlop: 1.1.0
-      micromark: 4.0.3
+      micromark: 4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640)
       micromark-extension-cjk-friendly-util: 3.0.1(micromark-util-types@2.0.3)
       micromark-util-chunked: 2.0.1
       micromark-util-resolve-all: 2.0.1
@@ -3461,7 +3503,7 @@ snapshots:
   micromark-extension-gfm-footnote@2.1.0:
     dependencies:
       devlop: 1.1.0
-      micromark-core-commonmark: 2.0.4
+      micromark-core-commonmark: 2.0.4(patch_hash=39b2b81130a64c6877f295366f994fcda6480aed64f7be5baffcdd1d74077834)
       micromark-factory-space: 2.1.0
       micromark-util-character: 2.1.1
       micromark-util-normalize-identifier: 2.0.1
@@ -3559,7 +3601,7 @@ snapshots:
     dependencies:
       '@types/estree': 1.0.9
       devlop: 1.1.0
-      micromark-core-commonmark: 2.0.4
+      micromark-core-commonmark: 2.0.4(patch_hash=39b2b81130a64c6877f295366f994fcda6480aed64f7be5baffcdd1d74077834)
       micromark-util-character: 2.1.1
       micromark-util-events-to-acorn: 2.0.3
       micromark-util-symbol: 2.0.1
@@ -3608,7 +3650,7 @@ snapshots:
       micromark-util-character: 2.1.1
       micromark-util-types: 2.0.3
 
-  micromark-factory-title@2.0.1:
+  micromark-factory-title@2.0.1(patch_hash=159937bfaec0d117d35108e0c5ada5b87d01ef50786c0d041b47428787859655):
     dependencies:
       micromark-factory-space: 2.1.0
       micromark-util-character: 2.1.1
@@ -3696,13 +3738,13 @@ snapshots:
 
   micromark-util-types@2.0.3: {}
 
-  micromark@4.0.3:
+  micromark@4.0.3(patch_hash=646433880385f0575f6310b942c433091f2bba2a23d8e02d33a881331ef3c640):
     dependencies:
       '@types/debug': 4.1.13
       debug: 4.4.3
       decode-named-character-reference: 1.3.0
       devlop: 1.1.0
-      micromark-core-commonmark: 2.0.4
+      micromark-core-commonmark: 2.0.4(patch_hash=39b2b81130a64c6877f295366f994fcda6480aed64f7be5baffcdd1d74077834)
       micromark-factory-space: 2.1.0
       micromark-util-character: 2.1.1
       micromark-util-chunked: 2.0.1
@@ -3718,6 +3760,8 @@ snapshots:
       micromark-util-types: 2.0.3
     transitivePeerDependencies:
       - supports-color
+
+  minimist@1.2.8: {}
 
   mitata@1.0.34: {}
 
@@ -3902,7 +3946,7 @@ snapshots:
   remark-parse@11.0.0:
     dependencies:
       '@types/mdast': 4.0.4
-      mdast-util-from-markdown: 2.1.0
+      mdast-util-from-markdown: 2.1.0(patch_hash=f333ecc8b9ab379cf26c90e9e0dd2263989dd676b4805b3453975620fa4cd4a2)
       micromark-util-types: 2.0.3
       unified: 11.0.5
     transitivePeerDependencies:

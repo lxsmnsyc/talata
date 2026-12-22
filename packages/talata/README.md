@@ -1,8 +1,8 @@
 # talata
 
-A fast Markdown parser written in TypeScript. It returns the same [mdast](https://github.com/syntax-tree/mdast) tree as [`mdast-util-from-markdown`](https://github.com/syntax-tree/mdast-util-from-markdown), positions included. It covers CommonMark and GitHub Flavored Markdown (GFM), and parses about 18 to 21 times faster.
+A fast Markdown parser written in TypeScript. It returns the same [mdast](https://github.com/syntax-tree/mdast) tree as [`mdast-util-from-markdown`](https://github.com/syntax-tree/mdast-util-from-markdown), positions included. Where that parser differs from the CommonMark spec, talata [follows the spec](#differences-from-the-reference). It covers CommonMark and GitHub Flavored Markdown (GFM), and parses about 18 to 21 times faster.
 
-Because the tree is the same, everything that reads mdast keeps working: remark plugins that transform the tree, `remark-rehype`, `mdast-util-to-hast`, `remark-stringify` and your own code.
+The tree has the same nodes and fields, so everything that reads mdast keeps working: remark plugins that transform the tree, `remark-rehype`, `mdast-util-to-hast`, `remark-stringify` and your own code.
 
 The name is Tagalog for "paragraph".
 
@@ -31,7 +31,7 @@ const gfmTree = fromMarkdown('| a | b |\n| - | - |\n| 1 | 2 |', { gfm: true });
 | ------ | --------- | ------- | ------------------------------------------------------------------------------ |
 | `gfm`  | `boolean` | `false` | Parse GFM: tables, strikethrough, literal autolinks, task lists and footnotes. |
 
-Without `gfm`, the tree equals `fromMarkdown(value)` from `mdast-util-from-markdown`. With `gfm: true`, it equals:
+Without `gfm`, the tree equals `fromMarkdown(value)` from `mdast-util-from-markdown`, apart from a few [listed differences](#differences-from-the-reference). With `gfm: true`, it equals:
 
 ```js
 import { fromMarkdown } from 'mdast-util-from-markdown';
@@ -128,7 +128,7 @@ The content of a container directive is parsed as a document of its own, after t
 
 ### CJK-friendly emphasis
 
-In CommonMark, `**` next to Chinese, Japanese or Korean punctuation often does not open or close: `**「強調」**です` stays plain text. `cjkFriendly()` uses the delimiter rules of [markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) instead, so that input gives `strong`. It replaces `remark-cjk-friendly`, and with `gfm: true` also `remark-cjk-friendly-gfm-strikethrough`. The tree matches `micromark-extension-cjk-friendly` 2.0.2 and `micromark-extension-cjk-friendly-gfm-strikethrough` 2.0.1.
+In CommonMark, `**` next to Chinese, Japanese or Korean punctuation often does not open or close: `**「強調」**です` stays plain text. `cjkFriendly()` uses the delimiter rules of [markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) instead, so that input gives `strong`. It replaces `remark-cjk-friendly`, and with `gfm: true` also `remark-cjk-friendly-gfm-strikethrough`. The tree matches `micromark-extension-cjk-friendly` 2.0.2 and `micromark-extension-cjk-friendly-gfm-strikethrough` 2.0.1, except for the [cases where talata follows the CommonMark spec](#differences-from-the-reference).
 
 ```js
 import { fromMarkdown } from 'talata';
@@ -246,16 +246,33 @@ Each extension adds to a bundle only when imported: `talata/frontmatter` is 1.3 
 
 - Every CommonMark 0.31.2 spec example and every GFM spec example, with and without GFM, gives the same tree as the reference.
 - Every file of the benchmark corpus gives the same tree, positions included.
-- A differential fuzzer compares talata with the reference on generated documents. Two runs of 1,000,000 documents each found no difference: one with GFM, frontmatter, math, directives and `mdx({ acorn })` on, one with the same extensions and `mdx()` without acorn.
+- Emphasis gives the same HTML as `commonmark.js` on the texts of 3 to 7 characters over `*`, `_`, a letter, a period and a space that form one paragraph, and on 20,000 random texts with longer runs.
+- Blocks and links give the same HTML as `commonmark.js` on 8,712 combinations of three container lines and on more than 18,000 random documents.
+- A differential fuzzer compares talata with the reference on generated documents: 1,000,000 documents gave no difference. They cover CommonMark alone, GFM, the CJK-friendly extension, and all of frontmatter, math, directives and MDX with acorn.
+
+In these tests, the reference has patches for the inputs where it does not follow the CommonMark spec (`patches/` in the repository). The next section lists them.
 
 ## Differences from the reference
 
-talata matches the reference, not the spec, where the two disagree. Cases that may surprise you, all of which talata reproduces:
+talata follows the CommonMark spec where the reference does not:
 
-- Kind 7 HTML on a lazy line stays inside its containers.
-- Indented code on a lazy line is one line long.
-- Fenced code trims one line ending from each end of its value.
-- An emphasis run next to a NUL keeps its whole value.
+- Emphasis compares the lengths of whole delimiter runs in the [rule of 3](https://spec.commonmark.org/0.31.2/#can-open-emphasis). The reference compares what is left of the runs after earlier pairs ([micromark#284](https://github.com/micromark/micromark/issues/284)). `3*4=*12**` gives `3*4=<em>12</em>*` in talata and `3<em>4=<em>12</em></em>` in the reference.
+- A list can start with any number, or with an empty item, unless it interrupts a paragraph. The reference also refuses these after indented code (`    a\n2. b`) and for a list nested in a block quote or list item right after a paragraph (`a\n> 2. b`, `a\n- 2. b`).
+- A line with only an HTML tag, such as `<b>`, continues a paragraph in a block quote or list item (`> a\n<b>`). The reference starts an HTML block.
+- Code spans and inline HTML do not keep the whitespace at the start of a line (`` ` a\n ` ``).
+- Indented code does not keep blank lines at its end, also when they have more than 4 spaces. It also continues when its first line ends a block quote or list item (`  1)\n\ta\n\tb`).
+- Fenced code without a closing fence keeps a blank line at its end when a block quote or list item ends it (`- ~~~\n  a\n\nb`). The same goes for a last line that holds only a container prefix, such as `>`.
+- A title in parentheses cannot hold a `(` without a backslash (`[a](b (c(d))`).
+- `[a][` and `[a][b` with a definition of `a` are a link and text.
+- Two spaces at the end of a line make a hard break after a tab too.
+- An emphasis run before a NUL character loses the markers it used. The reference keeps them in the text.
+- Email autolinks can hold a `!` (`<a!b@c.d>`).
+- Blank lines at the end of a list in a block quote do not make the list loose. Blank lines after a nested list there make the outer list loose.
+
+One known difference from the spec is left. A tab at the end of a paragraph line is not in the text, as in the reference. HTML shows both the same way.
+
+Other cases that may surprise you, all of which talata reproduces from the reference:
+
 - List items end at the closing event after a child that kept its line ending.
 - After a list item whose marker line is empty, a lazy paragraph that starts with `[ ]` loses it. Its parent gets `checked`, even when that parent is the root or a block quote (`-\n[ ] a`). Setext headings and table headers in that position keep `[ ]`.
 - Strikethrough and emphasis resolve in the order of the first `~` run or `*`/`_` run in the paragraph.

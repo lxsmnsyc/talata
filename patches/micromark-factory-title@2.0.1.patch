@@ -1,0 +1,48 @@
+diff --git a/dev/index.js b/dev/index.js
+index 4774214cbb38cfed07e30b5d93ea05a6938ad24d..7e9147e86d67f9210db8906ce893c648111f1992 100644
+--- a/dev/index.js
++++ b/dev/index.js
+@@ -139,6 +139,10 @@ export function factoryTitle(effects, ok, nok, type, markerType, stringType) {
+    * @type {State}
+    */
+   function inside(code) {
++    // Only an escaped `(` can be in a title in parentheses.
++    if (code === 40 && marker === 41) {
++      return nok(code)
++    }
+     if (code === marker || code === codes.eof || markdownLineEnding(code)) {
+       effects.exit(types.chunkString)
+       return atBreak(code)
+@@ -159,7 +163,7 @@ export function factoryTitle(effects, ok, nok, type, markerType, stringType) {
+    * @type {State}
+    */
+   function escape(code) {
+-    if (code === marker || code === codes.backslash) {
++    if (code === marker || code === codes.backslash || (code === 40 && marker === 41)) {
+       effects.consume(code)
+       return inside
+     }
+diff --git a/index.js b/index.js
+index 02c8026c1e7b4a61d6b3a2aa257d8c3ad17a0232..6e1e525e694bb5166d3902b7e269414e5884eb95 100644
+--- a/index.js
++++ b/index.js
+@@ -130,6 +130,10 @@ export function factoryTitle(effects, ok, nok, type, markerType, stringType) {
+    * @type {State}
+    */
+   function inside(code) {
++    // Only an escaped `(` can be in a title in parentheses.
++    if (code === 40 && marker === 41) {
++      return nok(code)
++    }
+     if (code === marker || code === null || markdownLineEnding(code)) {
+       effects.exit("chunkString");
+       return atBreak(code);
+@@ -149,7 +153,7 @@ export function factoryTitle(effects, ok, nok, type, markerType, stringType) {
+    * @type {State}
+    */
+   function escape(code) {
+-    if (code === marker || code === 92) {
++    if (code === marker || code === 92 || (code === 40 && marker === 41)) {
+       effects.consume(code);
+       return inside;
+     }

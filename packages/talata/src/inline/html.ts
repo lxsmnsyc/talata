@@ -1,7 +1,7 @@
 import type { InlineRule, InlineState } from '../core/inline';
 import { point, skipLineEnding } from '../core/source';
 import { isAsciiAlpha, isAsciiAlphanumeric } from './classify';
-import { END, LINE_ENDING, linePrefix, nextLine, peek, workSteps } from './lines';
+import { END, LINE_ENDING, nextLine, peek, workSteps } from './lines';
 import type { Cursor } from './lines';
 import { pushNode } from './text';
 
@@ -417,7 +417,7 @@ function parseHtml(state: InlineState): boolean {
   if (end === -1) {
     return false;
   }
-  // The value: each line's part, raw line endings, and the kept prefix.
+  // The value: each line's part and raw line endings, without indentation.
   const text = state.source.text;
   const ranges = state.ranges;
   let value = '';
@@ -425,7 +425,6 @@ function parseHtml(state: InlineState): boolean {
   for (let r = state.range; r < cursor.range; r += 2) {
     const lineEnd = ranges[r + 1];
     value += text.slice(from, lineEnd) + text.slice(lineEnd, skipLineEnding(text, lineEnd));
-    value += linePrefix(state, r + 2, state.rules.indentLimit - 1);
     from = ranges[r + 2];
   }
   value += text.slice(from, end);

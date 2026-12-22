@@ -3,7 +3,7 @@ import type { BlockState, OpenBlock } from '../core/blocks';
 import { ASTERISK, DASH, isSpaceOrTab } from '../core/chars';
 import type { Line } from '../core/line';
 import { point } from '../core/source';
-import { lastChildEnd, parentQuoteLine } from './blockquote';
+import { getContentEndLine, lastChildEnd, parentQuoteLine } from './blockquote';
 import type { TrackedContainer } from './blockquote';
 
 const PLUS = 43;
@@ -97,7 +97,6 @@ export default class OpenList implements TrackedContainer {
   quoteLine = -1;
   openChild: TrackedContainer | undefined = undefined;
   closeEnd = -1;
-  interruptLine = -1;
   ordered: boolean;
   /** The bullet character, or the delimiter of an ordered list. */
   marker: number;
@@ -166,14 +165,10 @@ export default class OpenList implements TrackedContainer {
       end = childEnd;
     }
     const endPoint = point(state.source, end);
-    // Spread when a blank line separates two items, or the last item from
-    // the end of the list.
+    // Spread when a blank line separates two items.
     let spread = false;
     for (let i = 1; i < items.length && !spread; i++) {
-      spread = items[i].position!.start.line - items[i - 1].position!.end.line >= 2;
-    }
-    if (!spread && items.length > 0) {
-      spread = endPoint.line - items[items.length - 1].position!.end.line >= 2;
+      spread = items[i].position!.start.line - getContentEndLine(items[i - 1]) >= 2;
     }
     return {
       type: 'list',

@@ -41,11 +41,9 @@ class OpenFencedCode implements OpenBlock {
   end: number;
   lang: string | null;
   meta: string | null;
-  /**
-   * Content as the reference buffers it: every line ending after the opening
-   * fence, and content lines without their prefixes.
-   */
-  raw = '';
+  /** The content lines, without their prefixes. */
+  value = '';
+  hasContent = false;
   /** The current line is the closing fence. */
   closing = false;
   closed = false;
@@ -81,33 +79,39 @@ class OpenFencedCode implements OpenBlock {
     const next = skipLineEnding(text, this.end);
     const eol = text.slice(this.end, next);
     if (isEmptyLastLine(line)) {
-      // micromark ends the block after the line ending, with no content line.
+      // micromark ends the block after the line ending. The line is content
+      // only when it exists: after `>`, but not after a final line ending.
+      if (line.start > state.source.lineStarts[line.index]) {
+        this.addContent(eol, '');
+      }
       this.end = next;
-      this.raw += eol;
       return;
     }
     this.end = line.end;
     if (this.closing) {
       this.closed = true;
-      this.raw += eol;
       line.start = line.end;
       return;
     }
-    this.raw += eol + lineContent(line, this.indent);
+    this.addContent(eol, lineContent(line, this.indent));
+  }
+
+  /** Adds a content line. `eol` is the line ending before it, which the fence takes for the first. */
+  addContent(eol: string, content: string): void {
+    this.value += this.hasContent ? eol + content : content;
+    this.hasContent = true;
   }
 
   close(state: BlockState): Code {
     let end = this.end;
-    let raw = this.raw;
     if (!this.closed && state.closeKeepsLineEnding) {
       end = skipLineEnding(state.source.text, end);
-      raw += state.source.text.slice(this.end, end);
     }
     return {
       type: 'code',
       lang: this.lang,
       meta: this.meta,
-      value: trimLineEndings(raw),
+      value: this.value,
       position: { start: point(state.source, this.start), end: point(state.source, end) },
     };
   }

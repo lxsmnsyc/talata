@@ -7,9 +7,11 @@ import { OTHER, PUNCTUATION, WHITESPACE, classifyCharacter } from './classify';
 import { workSteps } from './lines';
 import { appendText, mergeText, pushNode } from './text';
 
-// Emphasis and strong emphasis with `*` and `_`, following micromark's
-// attention construct: each run is a delimiter, and `resolve` pairs closers
-// with the nearest matching opener.
+// Emphasis and strong emphasis with `*` and `_`: each run is a delimiter, and
+// `resolve` pairs closers with the nearest matching opener. The rule of three
+// uses the length of the whole run, as the CommonMark spec says. micromark
+// uses what is left of the run after earlier pairs, so its tree differs on
+// inputs such as `3*4=*12**`.
 
 const TILDE = 126;
 
@@ -70,28 +72,21 @@ export function emitRun(
     position: { start: point(state.source, start), end: point(state.source, end) },
   };
   pushNode(state, node);
-  state.delimiters.push({ marker, node, start, end, canOpen, canClose, active: true });
+  state.delimiters.push({
+    marker,
+    node,
+    start,
+    end,
+    size: end - start,
+    canOpen,
+    canClose,
+    active: true,
+  });
 }
 
-/**
- * The text left of a delimiter run after pairing. When a run that ended right
- * before a NUL lost markers from its end, the reference keeps the whole run
- * as the value (its NUL chunk boundary breaks the slice); the position is
- * still the shorter one.
- */
+/** The text left of a delimiter run after pairing. */
 function leftover(state: InlineState, delimiter: Delimiter): string {
-  const text = state.source.text;
-  const withNul = state.source.withNul;
-  if (withNul !== undefined) {
-    let end = delimiter.end;
-    while (end < text.length && text.charCodeAt(end) === delimiter.marker) {
-      end++;
-    }
-    if (end > delimiter.end && withNul.charCodeAt(end) === 0) {
-      return text.slice(delimiter.start, end);
-    }
-  }
-  return text.slice(delimiter.start, delimiter.end);
+  return state.source.text.slice(delimiter.start, delimiter.end);
 }
 
 /**
@@ -165,27 +160,15 @@ function resolveMixed(state: InlineState, bottom: number): void {
       index++;
       continue;
     }
-    const closeSize = closer.end - closer.start;
     let open = index - 1;
     for (; open >= bottom; open--) {
       if (__TALATA_TEST__) {
         workSteps.count++;
       }
       const opener = delimiters[open];
-      if (opener.marker !== marker || !opener.canOpen) {
-        continue;
+      if (opener.marker === marker && opener.canOpen && canPair(opener, closer)) {
+        break;
       }
-      // The rule of three: when either side could do both, sizes that sum
-      // to a multiple of 3 do not pair unless both are multiples of 3.
-      const openSize = opener.end - opener.start;
-      if (
-        (opener.canClose || closer.canOpen) &&
-        closeSize % 3 !== 0 &&
-        (openSize + closeSize) % 3 === 0
-      ) {
-        continue;
-      }
-      break;
     }
     if (open < bottom) {
       index++;
@@ -193,6 +176,19 @@ function resolveMixed(state: InlineState, bottom: number): void {
     }
     index = pair(state, open, index);
   }
+}
+
+/**
+ * Whether the opener and closer can pair by the rule of three: when either
+ * side could do both, whole runs whose lengths sum to a multiple of 3 do not
+ * pair unless both lengths are multiples of 3.
+ */
+function canPair(opener: Delimiter, closer: Delimiter): boolean {
+  return (
+    (!opener.canClose && !closer.canOpen) ||
+    closer.size % 3 === 0 ||
+    (opener.size + closer.size) % 3 !== 0
+  );
 }
 
 /** Whether every delimiter from `bottom` up is a `*`/`_` run or a bracket left over from a failed link. */
@@ -227,8 +223,8 @@ const WRAPPERS = ['delete', 'emphasis', 'strong'] as const;
  * one pass. Delimiters between a pair drop out of a linked list instead of
  * the stack, and `bottoms` (cmark's openers_bottom, per marker, closer size
  * mod 3 and closer canOpen) keeps closers with no opener from searching
- * again. micromark compares current run sizes, so an opener that shrinks
- * lowers every bottom above it.
+ * again. Whether two runs pair does not change as they lose markers, so what
+ * is left between a pair cannot pair on its own later.
  */
 function resolveLinear(state: InlineState, bottom: number): void {
   const delimiters = state.delimiters;
@@ -238,13 +234,7 @@ function resolveLinear(state: InlineState, bottom: number): void {
     all[i] = i;
   }
   const pairs: number[] = [];
-  // Lists of delimiters to pair, as indices from `bottom`. A pair's inside
-  // is paired again on its own; that never touches the outer list again, so
-  // the order lists run in does not matter.
-  const queue: Int32Array[] = [all];
-  while (queue.length > 0) {
-    pairList(state, bottom, queue.pop()!, pairs, queue);
-  }
+  pairList(state, bottom, all, pairs);
   if (pairs.length > 0) {
     rebuild(state, bottom, count, pairs);
   }
@@ -252,17 +242,16 @@ function resolveLinear(state: InlineState, bottom: number): void {
 }
 
 /**
- * Pairs the delimiters `ids` (indices from `bottom`, in order) as
- * micromark's attention resolver does, appending to `pairs`. The delimiters
- * left between a new pair go to `queue`: micromark resolves a pair's inside
- * again (insideSpan), where runs that an earlier pair shrank can now pair.
+ * Pairs the emphasis delimiters of `ids` (indices from `bottom`, in order),
+ * appending to `pairs`. When given, `insides` gets the tildes between each new
+ * pair, and `rest` the tildes outside every pair.
  */
 function pairList(
   state: InlineState,
   bottom: number,
   ids: Int32Array,
   pairs: number[],
-  queue: Int32Array[],
+  insides?: Int32Array[],
   rest?: number[],
 ): void {
   const delimiters = state.delimiters;
@@ -280,8 +269,7 @@ function pairList(
       index++;
       continue;
     }
-    const closeSize = closer.end - closer.start;
-    const key = (marker === ASTERISK ? 0 : 6) + (closeSize % 3) * 2 + (closer.canOpen ? 1 : 0);
+    const key = (marker === ASTERISK ? 0 : 6) + (closer.size % 3) * 2 + (closer.canOpen ? 1 : 0);
     const limit = bottoms[key];
     let open = previous[index];
     for (; open >= limit; open = previous[open]) {
@@ -289,20 +277,9 @@ function pairList(
         workSteps.count++;
       }
       const opener = delimiters[bottom + ids[open]];
-      if (opener.marker !== marker || !opener.canOpen) {
-        continue;
+      if (opener.marker === marker && opener.canOpen && canPair(opener, closer)) {
+        break;
       }
-      // The rule of three: when either side could do both, sizes that sum
-      // to a multiple of 3 do not pair unless both are multiples of 3.
-      const openSize = opener.end - opener.start;
-      if (
-        (opener.canClose || closer.canOpen) &&
-        closeSize % 3 !== 0 &&
-        (openSize + closeSize) % 3 === 0
-      ) {
-        continue;
-      }
-      break;
     }
     if (open < limit) {
       // Later closers like this one need not look below it.
@@ -311,35 +288,17 @@ function pairList(
       continue;
     }
     const opener = delimiters[bottom + ids[open]];
-    const use = opener.end - opener.start > 1 && closeSize > 1 ? 2 : 1;
+    const use = opener.end - opener.start > 1 && closer.end - closer.start > 1 ? 2 : 1;
     opener.end -= use;
     closer.start += use;
     pairs.push(ids[open], ids[index], use, opener.end, closer.start);
-    // Everything between the pair drops out of this list and is paired again
-    // on its own.
-    let inside = 0;
-    for (let k = previous[index]; k > open; k = previous[k]) {
-      inside++;
-    }
-    if (inside > 1) {
-      const list = new Int32Array(inside);
-      let k = previous[index];
-      for (let i = inside - 1; i >= 0; i--) {
-        if (__TALATA_TEST__) {
-          workSteps.count++;
-        }
-        list[i] = ids[k];
-        k = previous[k];
-      }
-      queue.push(list);
+    // Everything between the pair drops out of this list. Tildes in there can
+    // still pair with each other.
+    if (insides !== undefined) {
+      collectInside(state, bottom, ids, previous, open, index, insides);
     }
     if (opener.end > opener.start) {
       previous[index] = open;
-      for (let k = 0; k < 12; k++) {
-        if (bottoms[k] > open) {
-          bottoms[k] = open;
-        }
-      }
     } else {
       previous[index] = previous[open];
     }
@@ -358,6 +317,30 @@ function pairList(
       }
     }
     rest.reverse();
+  }
+}
+
+/** Adds the tildes of the list between `open` and `close` to `insides`, when there are two or more. */
+function collectInside(
+  state: InlineState,
+  bottom: number,
+  ids: Int32Array,
+  previous: Int32Array,
+  open: number,
+  close: number,
+  insides: Int32Array[],
+): void {
+  const tildes: number[] = [];
+  for (let k = previous[close]; k > open; k = previous[k]) {
+    if (__TALATA_TEST__) {
+      workSteps.count++;
+    }
+    if (state.delimiters[bottom + ids[k]].marker === TILDE) {
+      tildes.push(ids[k]);
+    }
+  }
+  if (tildes.length > 1) {
+    insides.push(Int32Array.from(tildes.reverse()));
   }
 }
 
@@ -435,52 +418,37 @@ function rebuild(state: InlineState, bottom: number, count: number, pairs: numbe
   }
 }
 
-function isTildeList(state: InlineState, bottom: number, ids: Int32Array): boolean {
-  const delimiters = state.delimiters;
-  for (let i = 0; i < ids.length; i++) {
-    if (delimiters[bottom + ids[i]].marker === TILDE) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
- * Pairs the tildes of `ids` as strikethrough does (see `pairTildes` in
- * gfm/strikethrough.ts), appending delete pairs to `pairs`. With `queue`,
- * the other delimiters go there as lists to pair as emphasis: one per delete
- * inside and one for what is outside every delete. Unpaired tildes are text.
+ * Pairs the tildes `ids` (indices from `bottom`, in order) as strikethrough
+ * does (see `pairTildes` in gfm/strikethrough.ts), appending delete pairs to
+ * `pairs` in closing order, as `rebuild` expects. Unpaired tildes are text.
  */
 function pairTildeList(
   state: InlineState,
   bottom: number,
   ids: ArrayLike<number>,
   pairs: number[],
-  queue: Int32Array[] | undefined,
 ): void {
   const delimiters = state.delimiters;
   const count = ids.length;
-  // Per position: 1 opens a delete, 2 closes one, 0 otherwise.
-  const role = new Uint8Array(count);
-  const partner = new Int32Array(count);
   const single: number[] = [];
   const double: number[] = [];
   for (let i = 0; i < count; i++) {
-    const delimiter = delimiters[bottom + ids[i]];
-    if (delimiter.marker !== TILDE) {
-      continue;
-    }
     if (__TALATA_TEST__) {
       workSteps.count++;
     }
-    const size = delimiter.end - delimiter.start;
-    const same = size === 1 ? single : double;
-    if (delimiter.canClose && same.length > 0) {
+    const closer = delimiters[bottom + ids[i]];
+    const isSingle = closer.end - closer.start === 1;
+    const same = isSingle ? single : double;
+    if (closer.canClose && same.length > 0) {
       const open = same.pop()!;
-      role[open] = 1;
-      role[i] = 2;
-      partner[i] = open;
-      const other = size === 1 ? double : single;
+      const opener = delimiters[bottom + ids[open]];
+      pairs.push(ids[open], ids[i], 0, opener.start, closer.end);
+      opener.end = opener.start;
+      closer.start = closer.end;
+
+      // The unpaired tildes of the other length inside the pair are text.
+      const other = isSingle ? double : single;
       while (other.length > 0 && other[other.length - 1] > open) {
         if (__TALATA_TEST__) {
           workSteps.count++;
@@ -489,45 +457,18 @@ function pairTildeList(
       }
       continue;
     }
-    if (delimiter.canOpen) {
+    if (closer.canOpen) {
       same.push(i);
     }
-  }
-  // Delete pairs go in closing order, inner first, as rebuild expects.
-  const regions: number[][] = [];
-  let region: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const kind = role[i];
-    if (kind === 1) {
-      regions.push(region);
-      region = [];
-    } else if (kind === 2) {
-      const opener = delimiters[bottom + ids[partner[i]]];
-      const closer = delimiters[bottom + ids[i]];
-      pairs.push(ids[partner[i]], ids[i], 0, opener.start, closer.end);
-      opener.end = opener.start;
-      closer.start = closer.end;
-      if (queue !== undefined && region.length > 1) {
-        queue.push(Int32Array.from(region));
-      }
-      region = regions.pop()!;
-    } else if (delimiters[bottom + ids[i]].marker !== TILDE) {
-      region.push(ids[i]);
-    }
-  }
-  if (queue !== undefined && region.length > 1) {
-    queue.push(Int32Array.from(region));
   }
 }
 
 /**
  * GFM, when a `*` or `_` run came before the first `~` of the leaf and a
  * tilde pair is possible. micromark then resolves attention first over the
- * whole leaf, and strikethrough first inside each emphasis pair (insideSpan).
- * Emphasis pairs at the top level ignore tildes, so they are paired as on
- * the linear path. A pair's inside that holds tildes pairs them first, then
- * pairs its emphasis runs per delete and outside them. Leftover runs at the
- * top level are text before the top-level tildes pair. Linear, like
+ * whole leaf. Emphasis pairs ignore tildes, so they are paired as on the
+ * linear path. Then the tildes inside each emphasis pair are paired with each
+ * other, and so are the tildes outside every pair. Linear, like
  * `resolveLinear`, and builds the nodes in one pass.
  */
 export function resolveAttentionFirst(state: InlineState, bottom: number): void {
@@ -541,18 +482,13 @@ export function resolveAttentionFirst(state: InlineState, bottom: number): void 
     all[i] = i;
   }
   const pairs: number[] = [];
-  const queue: Int32Array[] = [];
+  const insides: Int32Array[] = [];
   const rest: number[] = [];
-  pairList(state, bottom, all, pairs, queue, rest);
-  while (queue.length > 0) {
-    const list = queue.pop()!;
-    if (isTildeList(state, bottom, list)) {
-      pairTildeList(state, bottom, list, pairs, queue);
-    } else {
-      pairList(state, bottom, list, pairs, queue);
-    }
+  pairList(state, bottom, all, pairs, insides, rest);
+  for (const inside of insides) {
+    pairTildeList(state, bottom, inside, pairs);
   }
-  pairTildeList(state, bottom, rest, pairs, undefined);
+  pairTildeList(state, bottom, rest, pairs);
   if (pairs.length > 0) {
     rebuild(state, bottom, count, pairs);
   }

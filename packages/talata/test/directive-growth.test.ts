@@ -1,6 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { parseReference, parseTalata } from './parsers';
+import { measureFastest } from './timing';
 
 // Growth of nested container directives, as the time ratio at 4 times the
 // size. `DIRECTIVE_GROWTH_N` scales the sizes, `DIRECTIVE_GROWTH_OUT` names a
@@ -43,18 +44,6 @@ const many: Case[] = [
   ['list, unclosed', (n) => '- :::a\n  :::b\n  c\n\n'.repeat(n), directive],
 ];
 
-// The fastest of 7 runs: with 3, one slow run on a shared CI machine pushed
-// the ratio past its bound while the growth matched main.
-function measure(parse: () => void): number {
-  let fastest = Infinity;
-  for (let run = 0; run < 7; run++) {
-    const start = performance.now();
-    parse();
-    fastest = Math.min(fastest, performance.now() - start);
-  }
-  return fastest;
-}
-
 /** The time ratio of talata at `4 * n` over `n`; logs the reference's too when asked. */
 function growth(name: string, make: (n: number) => string, names: Names, n: number): number {
   const small = make(5);
@@ -66,12 +55,12 @@ function growth(name: string, make: (n: number) => string, names: Names, n: numb
   let ratio = 0;
   for (const parse of parsers) {
     parse(make(n / 4), false, names);
-    const base = measure(() => {
+    const base = measureFastest(() => {
       parse(make(n), false, names);
-    });
-    const large = measure(() => {
+    }, 7);
+    const large = measureFastest(() => {
       parse(make(n * 4), false, names);
-    });
+    }, 7);
     const out = process.env.DIRECTIVE_GROWTH_OUT;
     if (out !== undefined) {
       const which = parse === parseTalata ? 'talata' : 'reference';
@@ -97,7 +86,7 @@ const scale = Number(process.env.DIRECTIVE_GROWTH_N ?? 1);
 
 describe('one deep directive chain', () => {
   for (const [name, make, names] of deep) {
-    test(name, { timeout: 300_000 }, () => {
+    test(name, { timeout: 300_000, retry: 2 }, () => {
       // Cubic was 64; quadratic, as the reference, is 16. CI runners reached
       // 27 for quadratic code, so the bound sits between that and cubic.
       expect(growth(name, make, names, 400 * scale)).toBeLessThan(36);
@@ -107,7 +96,7 @@ describe('one deep directive chain', () => {
 
 describe('many directive chains', () => {
   for (const [name, make, names] of many) {
-    test(name, { timeout: 300_000 }, () => {
+    test(name, { timeout: 300_000, retry: 2 }, () => {
       // Linear is 4, quadratic 16. CI runners reached 7.8 for linear code.
       expect(growth(name, make, names, 2000 * scale)).toBeLessThan(10);
     });

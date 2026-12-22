@@ -8,6 +8,7 @@ import { SPAN_SIZE } from '../src/core/spans';
 import type { Extension } from '../src/ext/api';
 import { fromMarkdown } from '../src/index';
 import { parseReference, parseTalata } from './parsers';
+import { measureGrowth } from './timing';
 
 // mdx-layers-core (contract block-layers v1): the flow layer's mark, commit
 // and rewind, `onLazyLine`, and `BlockState.document` with the chunk queue,
@@ -191,19 +192,16 @@ describe('flow mark: rewind reads the lines again', () => {
   });
 
   test('a chain of failures stays linear', () => {
-    function time(n: number): number {
-      const value = '@1\nx\n'.repeat(n);
-      let best = Infinity;
-      for (let i = 0; i < 5; i++) {
-        const start = performance.now();
-        parseProbe(value);
-        best = Math.min(best, performance.now() - start);
-      }
-      return best;
-    }
-    time(500);
     // Quadratic growth would give 16.
-    expect(time(16000) / time(4000)).toBeLessThan(8);
+    const ratio = measureGrowth(
+      (n) => '@1\nx\n'.repeat(n),
+      (text) => {
+        parseProbe(text);
+      },
+      4000,
+      8,
+    );
+    expect(ratio).toBeLessThan(8);
   });
 });
 
@@ -396,7 +394,7 @@ describe('BlockState.document', () => {
     ]);
   });
 
-  test('the last line keeps its line ending when the fence closes it', () => {
+  test('unclosed code keeps a blank last line when the container closes', () => {
     const fence = '`'.repeat(3);
     function value(text: string): string {
       return (fromMarkdown(text).children[0] as { value: string }).value;
@@ -407,14 +405,14 @@ describe('BlockState.document', () => {
       type: 'code',
       value: value(`${fence}\nx\n\n`),
     });
-    // Closed by a lazy line: no final line ending.
+    // Closed by a lazy line: the blank line before it is content too.
     const lazy = parseCollector(`> %%%\n> ${fence}\n> x\n>\nb`);
     const quote = lazy.children[0] as { children: RootContent[] };
     expect((quote.children[0] as { children: RootContent[] }).children[0]).toMatchObject({
       type: 'code',
-      value: value(`${fence}\nx\n`),
+      value: 'x\n',
     });
-    expect(value(`${fence}\nx\n\n`)).not.toBe(value(`${fence}\nx\n`));
+    expect(value(`${fence}\nx\n\n`)).toBe('x\n');
   });
 
   test('text in the source after the content sees its definitions', () => {

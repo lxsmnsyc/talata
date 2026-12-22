@@ -6,7 +6,7 @@ import type { Line } from '../core/line';
 import { point } from '../core/source';
 import {
   closeAtNewContainer,
-  interrupts,
+  getContentEndLine,
   isFlow,
   lastChildEnd,
   linkChild,
@@ -43,7 +43,6 @@ class OpenListItem implements TrackedContainer, ItemState, TaskTarget {
   openChild: TrackedContainer | undefined = undefined;
   // Items end at their last content: the reference skips quote prefixes here.
   closeEnd = -1;
-  interruptLine = -1;
   size: number;
   initialBlank: boolean;
   furtherBlank = false;
@@ -131,7 +130,7 @@ class OpenListItem implements TrackedContainer, ItemState, TaskTarget {
     // Spread when a blank line separates two direct children.
     let spread = false;
     for (let i = 1; i < flow.length && !spread; i++) {
-      spread = flow[i].position!.start.line - flow[i - 1].position!.end.line >= 2;
+      spread = flow[i].position!.start.line - getContentEndLine(flow[i - 1]) >= 2;
     }
     if (!spread && state.options.gfm) {
       spread = footnoteBlankLine(flow);
@@ -186,9 +185,8 @@ const listItem: BlockRule = {
       parent instanceof OpenList &&
       parent.ordered === found.ordered &&
       parent.marker === found.code;
-    // micromark restricts list starts only when every container matched the
-    // line and a paragraph is open, and keeps that for the rest of the line.
-    const interrupt = !sibling && interrupts(state, line);
+    // A list that interrupts a paragraph must start with 1 and with content.
+    const interrupt = !sibling && state.paragraph !== undefined && !state.lazy;
     if (interrupt && found.ordered && (found.digits !== 1 || text.charCodeAt(start) !== DIGIT_1)) {
       return undefined;
     }
@@ -228,9 +226,6 @@ const listItem: BlockRule = {
       item.contentStart = line.start;
     } else if (line.start === line.end) {
       flowAfterMarker(state, item, line.index + 1);
-    }
-    if (interrupt) {
-      item.interruptLine = line.index;
     }
     list.item = item;
     list.openChild = item;

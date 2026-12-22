@@ -77,7 +77,8 @@ function registryFor(gfm: boolean, extensions: Extension[]): Registry {
 /**
  * Parses Markdown into an mdast tree.
  * The tree, including positions, matches what `mdast-util-from-markdown`
- * produces for the same input and options.
+ * produces for the same input and options. Where that parser differs from the
+ * CommonMark spec, the tree follows the spec.
  */
 export function fromMarkdown(value: string, options: Options = {}): Root {
   const gfm = options.gfm === true;

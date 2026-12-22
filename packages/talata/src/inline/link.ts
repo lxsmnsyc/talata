@@ -98,6 +98,7 @@ function openBracket(state: InlineState, start: number, end: number, marker: num
     node,
     start,
     end,
+    size: end - start,
     canOpen: false,
     canClose: false,
     active: true,
@@ -301,7 +302,10 @@ function parseTitle(state: InlineState): boolean {
       }
       if (code === BACKSLASH && pos + 1 < end) {
         const next = text.charCodeAt(pos + 1);
-        pos += next === close || next === BACKSLASH ? 2 : 1;
+        pos += next === close || next === marker || next === BACKSLASH ? 2 : 1;
+      } else if (code === LEFT_PAREN && marker === LEFT_PAREN) {
+        // Only an escaped `(` can be in a title in parentheses.
+        return false;
       } else {
         pos++;
       }
@@ -348,8 +352,14 @@ function parseResource(state: InlineState): boolean {
   return true;
 }
 
-/** Reference label starting at the cursor on `[`; the cursor ends after `]`. */
-function parseLabel(state: InlineState): boolean {
+// Results of `parseLabel`. Brackets with nothing but whitespace are no label,
+// but the label before them is still not a shortcut reference.
+const NO_LABEL = 0;
+const BLANK_LABEL = 1;
+const LABEL = 2;
+
+/** Reference label starting at the cursor on `[`; a label leaves the cursor after `]`. */
+function parseLabel(state: InlineState): number {
   const text = state.source.text;
   let size = 0;
   let seen = false;
@@ -357,25 +367,25 @@ function parseLabel(state: InlineState): boolean {
   for (;;) {
     const code = peek(state, cursor);
     if (code === END || code === LEFT_BRACKET) {
-      return false;
+      return NO_LABEL;
     }
     if (code === LINE_ENDING) {
       nextLine(state, cursor);
       size += linePrefix(state, cursor.range, 0).length;
       if (size > MAX_LABEL) {
-        return false;
+        return NO_LABEL;
       }
       continue;
     }
     if (code === RIGHT_BRACKET) {
       if (!seen) {
-        return false;
+        return BLANK_LABEL;
       }
       cursor.pos++;
-      return true;
+      return LABEL;
     }
     if (++size > MAX_LABEL) {
-      return false;
+      return NO_LABEL;
     }
     if (code !== SPACE && code !== TAB) {
       seen = true;
@@ -386,7 +396,7 @@ function parseLabel(state: InlineState): boolean {
       if (next === LEFT_BRACKET || next === BACKSLASH || next === RIGHT_BRACKET) {
         cursor.pos++;
         if (++size > MAX_LABEL) {
-          return false;
+          return NO_LABEL;
         }
       }
     }
@@ -457,7 +467,8 @@ function closeBracket(state: InlineState): boolean {
       cursor.pos = close + 1;
     }
   } else if (next === LEFT_BRACKET) {
-    if (parseLabel(state)) {
+    const label = parseLabel(state);
+    if (label === LABEL) {
       reference = rangeText(state, state.range, close + 2, cursor.pos - 1);
       if (state.definitions.has(normalizeIdentifier(reference))) {
         kind = FULL;
@@ -469,6 +480,8 @@ function closeBracket(state: InlineState): boolean {
       if (close + 2 < state.end && text.charCodeAt(close + 2) === RIGHT_BRACKET) {
         kind = COLLAPSED;
         cursor.pos = close + 3;
+      } else if (label === NO_LABEL) {
+        kind = SHORTCUT;
       }
     }
   } else if (isDefined(state, labelRange, bracket.end, close)) {

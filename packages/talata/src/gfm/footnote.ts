@@ -7,7 +7,6 @@ import type {
 } from 'mdast';
 import {
   closeAtNewContainer,
-  interrupts,
   isFlow,
   lastChildEnd,
   linkChild,
@@ -135,7 +134,6 @@ class OpenFootnoteDefinition implements TrackedContainer {
   quoteLine = -1;
   openChild: TrackedContainer | undefined = undefined;
   closeEnd = -1;
-  interruptLine: number;
   start: number;
   /** End of the last line with a token of this block: its label, its indent or a quote prefix above. */
   end: number;
@@ -151,18 +149,11 @@ class OpenFootnoteDefinition implements TrackedContainer {
   indentLine = -1;
   indentEnd = -1;
 
-  constructor(
-    start: number,
-    end: number,
-    identifier: string,
-    label: string,
-    interruptLine: number,
-  ) {
+  constructor(start: number, end: number, identifier: string, label: string) {
     this.start = start;
     this.end = end;
     this.identifier = identifier;
     this.label = label;
-    this.interruptLine = interruptLine;
   }
 
   continue(state: BlockState, line: Line): boolean {
@@ -280,7 +271,6 @@ const footnoteDefinition: BlockRule = {
       line.end,
       identifier.toLowerCase(),
       decodeString(raw),
-      interrupts(state, line) ? line.index : -1,
     );
     linkChild(state.container, block);
     return block;

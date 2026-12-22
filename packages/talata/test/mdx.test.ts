@@ -6,6 +6,7 @@ import { MdxError, mdx } from '../src/mdx';
 import talata from '../src/unified';
 import { corpusFiles, parseReference, parseTalata } from './parsers';
 import type { ExtensionName } from './parsers';
+import { measureGrowth } from './timing';
 import { describeDiff, firstDiff } from './tree-diff';
 
 const all: ExtensionName[] = ['frontmatter', 'math', 'directive', 'mdx'];
@@ -452,18 +453,15 @@ describe('mdx extension', () => {
         parseReference(small, false, ['mdx']),
       );
       // Growth, not wall time: four times the input must stay well under the 16x of quadratic.
-      const best = (count: number): number => {
-        const text = unit.repeat(count);
-        let fastest = Infinity;
-        for (let run = 0; run < 5; run++) {
-          const start = performance.now();
+      const ratio = measureGrowth(
+        (count) => unit.repeat(count),
+        (text) => {
           parseTalata(text, false, ['mdx']);
-          fastest = Math.min(fastest, performance.now() - start);
-        }
-        return fastest;
-      };
-      best(2000);
-      expect(best(32_000) / best(8000), unit).toBeLessThan(10);
+        },
+        8000,
+        10,
+      );
+      expect(ratio, unit).toBeLessThan(10);
     }
   });
 

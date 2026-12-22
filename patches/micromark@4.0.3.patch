@@ -1,0 +1,193 @@
+diff --git a/dev/lib/create-tokenizer.js b/dev/lib/create-tokenizer.js
+index b61ae359768d4541d16b40fb74a1294783ab4547..193214d08683237466cde3f62ecd44beeaf58db8 100644
+--- a/dev/lib/create-tokenizer.js
++++ b/dev/lib/create-tokenizer.js
+@@ -609,8 +609,13 @@ export function createTokenizer(parser, initialize, from) {
+ function sliceChunks(chunks, token) {
+   const startIndex = token.start._index
+   const startBufferIndex = token.start._bufferIndex
+-  const endIndex = token.end._index
+-  const endBufferIndex = token.end._bufferIndex
++  let endIndex = token.end._index
++  let endBufferIndex = token.end._bufferIndex
++  // Pairing moved the end of a run back over a chunk boundary (before a NUL).
++  if (endBufferIndex < -1) {
++    endIndex--;
++    endBufferIndex += chunks[endIndex].length + 1;
++  }
+   /** @type {Array<Chunk>} */
+   let view
+ 
+diff --git a/dev/lib/initialize/document.js b/dev/lib/initialize/document.js
+index d33c77b25c9e7bfd0f290c2adcfe9b8f70cc9ca7..4947ca87c25b996c92e03762edd2f40508ae8610 100644
+--- a/dev/lib/initialize/document.js
++++ b/dev/lib/initialize/document.js
+@@ -168,9 +168,8 @@ function initializeDocument(effects) {
+       // construct.
+       // To do: next major: remove `_gfmTableDynamicInterruptHack` (no longer
+       // needed in micromark-extension-gfm-table@1.0.6).
+-      self.interrupt = Boolean(
+-        childFlow.currentConstruct && !childFlow._gfmTableDynamicInterruptHack
+-      )
++      // Indented code is not a paragraph, so list starts have no limits after it.
++      self.interrupt = Boolean(childFlow.currentConstruct && childFlow.currentConstruct.name !== 'codeIndented' && !childFlow._gfmTableDynamicInterruptHack)
+     }
+ 
+     // Check if there is a new container.
+@@ -222,6 +221,8 @@ function initializeDocument(effects) {
+     )
+     continued++
+     stack.push([self.currentConstruct, self.containerState])
++    // Inside the new container there is no paragraph to interrupt.
++    self.interrupt = undefined;
+     // Try another.
+     return documentContinued(code)
+   }
+@@ -229,9 +230,12 @@ function initializeDocument(effects) {
+   /** @type {State} */
+   function flowStart(code) {
+     if (code === codes.eof) {
++      // A last line with only container prefixes is a line for the flow.
++      self.parser._lastLineExists = continued === stack.length && self.now().column !== 1
+       if (childFlow) {
+         closeFlow()
+       }
++      self.parser._lastLineExists = undefined
+ 
+       exitContainers(0)
+       effects.consume(code)
+@@ -251,7 +255,9 @@ function initializeDocument(effects) {
+   /** @type {State} */
+   function flowContinue(code) {
+     if (code === codes.eof) {
++      self.parser._lastLineExists = true
+       writeToChild(effects.exit(types.chunkFlow), true)
++      self.parser._lastLineExists = undefined
+       exitContainers(0)
+       effects.consume(code)
+       return
+diff --git a/dev/lib/initialize/text.js b/dev/lib/initialize/text.js
+index af0ff9f50e4f912acde9c93b610413e2c1419254..cdd1be98dd4ff848598b4c00c3042b5134b27891 100644
+--- a/dev/lib/initialize/text.js
++++ b/dev/lib/initialize/text.js
+@@ -170,6 +170,8 @@ function resolveAllLineSuffixes(events, context) {
+       let size = 0
+       /** @type {boolean | undefined} */
+       let tabs
++      // Spaces after the last tab: two of them make a hard break.
++      let spaces = 0
+ 
+       while (index--) {
+         const chunk = chunks[index]
+@@ -178,6 +180,7 @@ function resolveAllLineSuffixes(events, context) {
+           bufferIndex = chunk.length
+ 
+           while (chunk.charCodeAt(bufferIndex - 1) === codes.space) {
++            if (!tabs) spaces++;
+             size++
+             bufferIndex--
+           }
+@@ -210,8 +213,7 @@ function resolveAllLineSuffixes(events, context) {
+         const token = {
+           type:
+             eventIndex === events.length ||
+-            tabs ||
+-            size < constants.hardBreakPrefixSizeMin
++            spaces < constants.hardBreakPrefixSizeMin
+               ? types.lineSuffix
+               : types.hardBreakTrailing,
+           start: {
+diff --git a/lib/create-tokenizer.js b/lib/create-tokenizer.js
+index ad8b247adbb0c5baf8686ad411ca494e467948dc..de0a2df32da031fe2d6be6044dd96e7c8622d353 100644
+--- a/lib/create-tokenizer.js
++++ b/lib/create-tokenizer.js
+@@ -521,8 +521,13 @@ export function createTokenizer(parser, initialize, from) {
+ function sliceChunks(chunks, token) {
+   const startIndex = token.start._index;
+   const startBufferIndex = token.start._bufferIndex;
+-  const endIndex = token.end._index;
+-  const endBufferIndex = token.end._bufferIndex;
++  let endIndex = token.end._index;
++  let endBufferIndex = token.end._bufferIndex;
++  // Pairing moved the end of a run back over a chunk boundary (before a NUL).
++  if (endBufferIndex < -1) {
++    endIndex--;
++    endBufferIndex += chunks[endIndex].length + 1;
++  }
+   /** @type {Array<Chunk>} */
+   let view;
+   if (startIndex === endIndex) {
+diff --git a/lib/initialize/document.js b/lib/initialize/document.js
+index 0089c9108e77c2d00e711a899ff6c8575deecf52..42852967c2c3dc191e18357124aba7b4e95f4081 100644
+--- a/lib/initialize/document.js
++++ b/lib/initialize/document.js
+@@ -146,7 +146,8 @@ function initializeDocument(effects) {
+       // construct.
+       // To do: next major: remove `_gfmTableDynamicInterruptHack` (no longer
+       // needed in micromark-extension-gfm-table@1.0.6).
+-      self.interrupt = Boolean(childFlow.currentConstruct && !childFlow._gfmTableDynamicInterruptHack);
++      // Indented code is not a paragraph, so list starts have no limits after it.
++      self.interrupt = Boolean(childFlow.currentConstruct && childFlow.currentConstruct.name !== 'codeIndented' && !childFlow._gfmTableDynamicInterruptHack);
+     }
+ 
+     // Check if there is a new container.
+@@ -181,6 +182,8 @@ function initializeDocument(effects) {
+   function containerContinue(code) {
+     continued++;
+     stack.push([self.currentConstruct, self.containerState]);
++    // Inside the new container there is no paragraph to interrupt.
++    self.interrupt = undefined;
+     // Try another.
+     return documentContinued(code);
+   }
+@@ -188,9 +191,12 @@ function initializeDocument(effects) {
+   /** @type {State} */
+   function flowStart(code) {
+     if (code === null) {
++      // A last line with only container prefixes is a line for the flow.
++      self.parser._lastLineExists = continued === stack.length && self.now().column !== 1
+       if (childFlow) {
+         closeFlow();
+       }
++      self.parser._lastLineExists = undefined
+       exitContainers(0);
+       effects.consume(code);
+       return;
+@@ -207,7 +213,9 @@ function initializeDocument(effects) {
+   /** @type {State} */
+   function flowContinue(code) {
+     if (code === null) {
++      self.parser._lastLineExists = true
+       writeToChild(effects.exit("chunkFlow"), true);
++      self.parser._lastLineExists = undefined
+       exitContainers(0);
+       effects.consume(code);
+       return;
+diff --git a/lib/initialize/text.js b/lib/initialize/text.js
+index f9c110be7f67d070fb9f8c12cf436dc0efabcd3b..9ba55b90c4cd38634d2c4f6346a661c9f1d1c201 100644
+--- a/lib/initialize/text.js
++++ b/lib/initialize/text.js
+@@ -155,11 +155,14 @@ function resolveAllLineSuffixes(events, context) {
+       let size = 0;
+       /** @type {boolean | undefined} */
+       let tabs;
++      // Spaces after the last tab: two of them make a hard break.
++      let spaces = 0;
+       while (index--) {
+         const chunk = chunks[index];
+         if (typeof chunk === 'string') {
+           bufferIndex = chunk.length;
+           while (chunk.charCodeAt(bufferIndex - 1) === 32) {
++            if (!tabs) spaces++;
+             size++;
+             bufferIndex--;
+           }
+@@ -187,7 +190,7 @@ function resolveAllLineSuffixes(events, context) {
+       }
+       if (size) {
+         const token = {
+-          type: eventIndex === events.length || tabs || size < 2 ? "lineSuffix" : "hardBreakTrailing",
++          type: eventIndex === events.length || spaces < 2 ? "lineSuffix" : "hardBreakTrailing",
+           start: {
+             _bufferIndex: index ? bufferIndex : data.start._bufferIndex + bufferIndex,
+             _index: data.start._index + index,

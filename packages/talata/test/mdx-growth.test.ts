@@ -4,6 +4,7 @@ import { createRandom, documentSeed } from './fuzz/random';
 import type { Random } from './fuzz/random';
 import { acorn, parseReference, parseTalata } from './parsers';
 import type { ExtensionName, ExtensionOptions } from './parsers';
+import { measureFastest, measureGrowth } from './timing';
 
 // A flow construct that fails on a later line rewinds its flow layer and
 // reads only its own lines again. Container directives in those lines are
@@ -18,15 +19,17 @@ const names: ExtensionName[] = ['directive', 'mdx'];
 const all: ExtensionName[] = ['frontmatter', 'math', 'directive', 'mdx'];
 const withAcorn: ExtensionOptions = { mdx: { acorn } };
 
-/** Best of `runs` parses of `text`, in milliseconds. */
-function best(text: string, options: ExtensionOptions, runs: number): number {
-  let fastest = Infinity;
-  for (let run = 0; run < runs; run++) {
-    const start = performance.now();
-    parseTalata(text, false, names, options);
-    fastest = Math.min(fastest, performance.now() - start);
-  }
-  return fastest;
+/** Growth of failed constructs, in `unit` repeated `size` times (see timing.ts). */
+function growth(unit: string, options: ExtensionOptions, runs: number): number {
+  return measureGrowth(
+    (size) => unit.repeat(size),
+    (text) => {
+      parseTalata(text, false, names, options);
+    },
+    2000,
+    8,
+    runs,
+  );
 }
 
 const heads = ['', 'a. ', '*a* ', '&amp; ', '[a] '];
@@ -37,20 +40,12 @@ const shapes: [first: string, rest: string][] = [
 ];
 
 describe('failed constructs over directives', () => {
-  // Timing: loose bounds, best of several runs. The full suite runs files in
-  // parallel, so a run under load can still be slow.
   for (const [first, rest] of shapes) {
     for (const head of heads) {
       const unit = first + head + '{a\n' + rest + ':::x\n' + rest + '}x\n';
       test(`grow linearly: ${JSON.stringify(unit)}`, { timeout: 60_000 }, () => {
-        best(unit.repeat(500), {}, 2);
-        // The lowest of three ratios: one slow sample under load does not fail it.
-        let ratio = Infinity;
         // Linear is 4, quadratic 16: a bound of 8 leaves room for load.
-        for (let attempt = 0; attempt < 3 && ratio >= 8; attempt++) {
-          ratio = Math.min(ratio, best(unit.repeat(8000), {}, 5) / best(unit.repeat(2000), {}, 5));
-        }
-        expect(ratio, unit).toBeLessThan(8);
+        expect(growth(unit, {}, 5), unit).toBeLessThan(8);
       });
     }
   }
@@ -64,22 +59,14 @@ describe('failed constructs over directives', () => {
     expect(parseTalata(medium, false, names, withAcorn)).toEqual(
       parseReference(medium, false, names, withAcorn),
     );
-    best(medium, withAcorn, 2);
-    let ratio = Infinity;
-    for (let attempt = 0; attempt < 3 && ratio >= 8; attempt++) {
-      ratio = Math.min(
-        ratio,
-        best(unit.repeat(8000), withAcorn, 3) / best(unit.repeat(2000), withAcorn, 3),
-      );
-    }
-    expect(ratio).toBeLessThan(8);
-    let reference = Infinity;
-    for (let run = 0; run < 2; run++) {
-      const start = performance.now();
+    expect(growth(unit, withAcorn, 3)).toBeLessThan(8);
+    const reference = measureFastest(() => {
       parseReference(medium, false, names, withAcorn);
-      reference = Math.min(reference, performance.now() - start);
-    }
-    expect(best(medium, withAcorn, 3)).toBeLessThan(reference);
+    }, 2);
+    const talata = measureFastest(() => {
+      parseTalata(medium, false, names, withAcorn);
+    }, 3);
+    expect(talata).toBeLessThan(reference);
   });
 
   test('match the reference at small sizes', () => {

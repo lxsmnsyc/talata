@@ -20,12 +20,6 @@ export interface TrackedContainer extends OpenBlock {
   /** End set when a new container closes this block after a matched quote prefix, or -1. */
   closeEnd: number;
   /**
-   * Index of the line this block started on when that line interrupted a
-   * paragraph, or -1. micromark keeps the interrupt flag for every container
-   * that starts on the line, so nested list starts stay restricted.
-   */
-  interruptLine: number;
-  /**
    * Called when a new container starts on a line and closes this block:
    * `position` is where that container starts, after the matched prefixes.
    */
@@ -64,19 +58,6 @@ export function closeAtNewContainer(state: BlockState, line: Line, position: num
   }
 }
 
-/** True when a block start on `line` counts as interrupting a paragraph. */
-export function interrupts(state: BlockState, line: Line): boolean {
-  if (state.paragraph !== undefined && !state.lazy) {
-    return true;
-  }
-  // micromark also sets its interrupt flag while indented code is open.
-  if (state.tip?.name === 'codeIndented') {
-    return true;
-  }
-  const parent = state.container;
-  return isTracked(parent) && parent.interruptLine === line.index;
-}
-
 /** Records `child` as the open container child of `parent`. */
 export function linkChild(parent: OpenBlock, child: TrackedContainer): void {
   if (isTracked(parent)) {
@@ -95,6 +76,18 @@ export function lastChildEnd(children: RootContent[]): number {
   }
   const position = children[children.length - 1].position;
   return position === undefined ? -1 : position.end.offset!;
+}
+
+/**
+ * The line where the content of `node` ends. The end position of a nested list
+ * can be on a later line, which holds only a quote prefix.
+ */
+export function getContentEndLine(node: RootContent): number {
+  let last = node;
+  while ((last.type === 'list' || last.type === 'listItem') && last.children.length > 0) {
+    last = last.children[last.children.length - 1];
+  }
+  return last.position!.end.line;
 }
 
 /**
@@ -129,18 +122,16 @@ class OpenBlockquote implements TrackedContainer {
   quoteLine: number;
   openChild: TrackedContainer | undefined = undefined;
   closeEnd = -1;
-  interruptLine: number;
   start: number;
   end: number;
   /** Where a new container that closed this quote starts, and its line start, or -1. */
   nextEnd = -1;
   nextLineStart = -1;
 
-  constructor(start: number, end: number, line: number, interrupt: boolean) {
+  constructor(start: number, end: number, line: number) {
     this.start = start;
     this.end = end;
     this.quoteLine = line;
-    this.interruptLine = interrupt ? line : -1;
   }
 
   continue(state: BlockState, line: Line): boolean {
@@ -213,7 +204,7 @@ const blockquote: BlockRule = {
       return undefined;
     }
     closeAtNewContainer(state, line, position);
-    const block = new OpenBlockquote(marker, line.end, line.index, interrupts(state, line));
+    const block = new OpenBlockquote(marker, line.end, line.index);
     linkChild(state.container, block);
     return block;
   },

@@ -3,7 +3,7 @@
 // Usage, from packages/talata:
 //   pnpm fuzz --count 100000 [--seed N] [--start I] [--no-gfm] [--all]
 //             [--max-failures K] [--shrink-ms MS] [--no-save] [--no-corpus]
-//             [--timeout-ms MS] [--acorn]
+//             [--timeout-ms MS] [--acorn] [--cjk] [--no-extensions]
 //
 // --seed       run seed (default: random, printed). Document I of seed S is the
 //              same every time, so `--seed S --start I --count 1` replays it.
@@ -11,6 +11,11 @@
 // --no-save    do not write minimized failures to test/fuzz/fixtures.
 // --acorn      MDX with acorn on both sides (`mdx({ acorn })` and
 //              micromark-extension-mdxjs).
+// --cjk        add the CJK-friendly extension.
+// --no-extensions
+//              core Markdown only. MDX, on by default, turns off HTML, indented
+//              code and autolinks, so only this mode compares those. With --cjk,
+//              the CJK-friendly extension is the only one on.
 // --timeout-ms time limit per document (default 5000). Each document runs in a
 //              worker thread; a reference parse past the limit is skipped as
 //              "reference timed out", a talata parse past it is a failure.
@@ -70,6 +75,7 @@ const known = new Set([
   '--timeout-ms',
   '--acorn',
   '--cjk',
+  '--no-extensions',
 ]);
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
@@ -93,7 +99,7 @@ Object.assign(globalThis, { __TALATA_TEST__: false });
 
 const base = import.meta.url;
 // Loaded here, after the hook above is in place.
-const { supported, allFeatures } = await import('./features');
+const { supported, allFeatures, withExtensions } = await import('./features');
 const { hashText } = await import('./random');
 const { runFuzz } = await import('./run');
 const { createTimedCheck } = await import('./timed-check');
@@ -109,10 +115,15 @@ if (timeout < 1) {
   process.exit(2);
 }
 const gfm = !args.includes('--no-gfm');
-const features = args.includes('--all') ? allFeatures() : supported;
+const cjk = args.includes('--cjk');
+const noExtensions = args.includes('--no-extensions');
+let features = args.includes('--all') ? allFeatures() : supported;
+if (noExtensions) {
+  features = withExtensions(cjk ? ['cjkFriendly'] : []);
+}
 
 console.log(
-  `fuzz: ${count} documents, seed ${seed}, start ${start}, gfm ${gfm}${args.includes('--all') ? ', all features' : ''}`,
+  `fuzz: ${count} documents, seed ${seed}, start ${start}, gfm ${gfm}${args.includes('--all') ? ', all features' : ''}, extensions ${features.extensions.join(' ') || 'none'}`,
 );
 const began = Date.now();
 const timed = createTimedCheck(timeout);
@@ -137,6 +148,8 @@ const corpus = !args.includes('--no-corpus');
 const flags =
   `${gfm ? '' : ' --no-gfm'}${all ? ' --all' : ''}${corpus ? '' : ' --no-corpus'}` +
   (args.includes('--acorn') ? ' --acorn' : '') +
+  (cjk ? ' --cjk' : '') +
+  (noExtensions ? ' --no-extensions' : '') +
   (timeout === 5000 ? '' : ` --timeout-ms ${timeout}`);
 
 for (const failure of report.reported) {
@@ -153,6 +166,7 @@ for (const failure of report.reported) {
       input: failure.minimized,
       gfm,
       all,
+      extensions: features.extensions,
       kind: failure.kind,
       seed,
       index: failure.index,

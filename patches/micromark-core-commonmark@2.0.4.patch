@@ -1,0 +1,655 @@
+diff --git a/dev/lib/attention.js b/dev/lib/attention.js
+index 93c32c5dae3206f1e567d8807ef18074e759230d..dd1518a2bdf03766545b76d88e7c9a320a89b6c9 100644
+--- a/dev/lib/attention.js
++++ b/dev/lib/attention.js
+@@ -66,14 +66,7 @@ function resolveAllAttention(events, context) {
+           // then don’t match.
+           if (
+             (events[open][1]._close || events[index][1]._open) &&
+-            (events[index][1].end.offset - events[index][1].start.offset) % 3 &&
+-            !(
+-              (events[open][1].end.offset -
+-                events[open][1].start.offset +
+-                events[index][1].end.offset -
+-                events[index][1].start.offset) %
+-              3
+-            )
++            events[index][1]._size % 3 && !((events[open][1]._size + events[index][1]._size) % 3)
+           ) {
+             continue
+           }
+@@ -241,6 +234,8 @@ function tokenizeAttention(effects, ok) {
+     }
+ 
+     const token = effects.exit('attentionSequence')
++    // The rule of 3 uses the length of the whole run (CommonMark rules 9 and 10).
++    token._size = token.end.offset - token.start.offset
+ 
+     // To do: next major: move this to resolver, just like `markdown-rs`.
+     const after = classifyCharacter(code)
+diff --git a/dev/lib/autolink.js b/dev/lib/autolink.js
+index b951120f88df46eeb96aa1137ca85fd6d8de3f6b..ff430e033c5d40e4bfe35746a2cd5303e8e4ed6a 100644
+--- a/dev/lib/autolink.js
++++ b/dev/lib/autolink.js
+@@ -189,7 +189,7 @@ function tokenizeAutolink(effects, ok, nok) {
+       return emailAtSignOrDot
+     }
+ 
+-    if (asciiAtext(code)) {
++    if (code === 33 || asciiAtext(code)) {
+       effects.consume(code)
+       return emailAtext
+     }
+diff --git a/dev/lib/code-fenced.js b/dev/lib/code-fenced.js
+index 69fa1f89767dadea04c4a687927d784b9b1cef57..1cc14b4d7d714c92eedaed279317f8be6c33fdf1 100644
+--- a/dev/lib/code-fenced.js
++++ b/dev/lib/code-fenced.js
+@@ -32,6 +32,8 @@ function tokenizeCodeFenced(effects, ok, nok) {
+   const closeStart = {partial: true, tokenize: tokenizeCloseStart}
+   let initialPrefix = 0
+   let sizeOpen = 0
++  // Lengths of the first and the last line ending.
++  const lineEndingSizes = [0, 0]
+   /** @type {NonNullable<Code>} */
+   let marker
+ 
+@@ -296,7 +298,7 @@ function tokenizeCodeFenced(effects, ok, nok) {
+    */
+   function beforeContentChunk(code) {
+     if (code === codes.eof || markdownLineEnding(code)) {
+-      return effects.check(nonLazyContinuation, atNonLazyBreak, after)(code)
++      return effects.check(nonLazyContinuation, atNonLazyBreak, afterContent)(code)
+     }
+ 
+     effects.enter(types.codeFlowValue)
+@@ -325,6 +327,19 @@ function tokenizeCodeFenced(effects, ok, nok) {
+     return contentChunk
+   }
+ 
++  /**
++   * After code with no closing fence. The last line is content, also when it
++   * is blank, unless nothing follows the last line ending.
++   *
++   * @type {State}
++   */
++  function afterContent(code) {
++    const token = effects.exit('codeFenced')
++    token._lastLineIsContent = code !== null || self.parser._lastLineExists === true
++    token._lineEndingSizes = lineEndingSizes
++    return ok(code)
++  }
++
+   /**
+    * After code.
+    *
+@@ -338,7 +353,7 @@ function tokenizeCodeFenced(effects, ok, nok) {
+    * @type {State}
+    */
+   function after(code) {
+-    effects.exit(types.codeFenced)
++    effects.exit('codeFenced')._lineEndingSizes = lineEndingSizes
+     return ok(code)
+   }
+ 
+@@ -358,6 +373,8 @@ function tokenizeCodeFenced(effects, ok, nok) {
+      * @type {State}
+      */
+     function startBefore(code) {
++      lineEndingSizes[1] = code === -3 ? 2 : 1
++      if (!lineEndingSizes[0]) lineEndingSizes[0] = lineEndingSizes[1]
+       assert(markdownLineEnding(code), 'expected eol')
+       effects.enter(types.lineEnding)
+       effects.consume(code)
+diff --git a/dev/lib/code-indented.js b/dev/lib/code-indented.js
+index 2d5673b26c421a3d1175d14c998b6d27e0d52695..d29a58e1b89d15e054ceb318f8d1951b2ec17ab9 100644
+--- a/dev/lib/code-indented.js
++++ b/dev/lib/code-indented.js
+@@ -8,7 +8,7 @@
+  */
+ 
+ import {ok as assert} from 'devlop'
+-import {factorySpaceMinMax} from 'micromark-factory-space'
++import { factorySpace, factorySpaceMinMax } from 'micromark-factory-space'
+ import {markdownLineEnding, markdownSpace} from 'micromark-util-character'
+ import {codes, constants, types} from 'micromark-util-symbol'
+ 
+@@ -132,30 +132,47 @@ function tokenizeFurtherStart(effects, ok, nok) {
+    * @type {State}
+    */
+   function furtherStart(code) {
+-    // To do: improve `lazy` / `pierce` handling.
+-    // If this is a lazy line, it can’t be code.
++    // The first call is at the line ending after code.
++    effects.enter('lineEnding')
++    effects.consume(code)
++    effects.exit('lineEnding')
++    return lineStart
++  }
++
++  /** @type {State} */
++  function lineStart(code) {
++    // A lazy line cannot continue the code.
+     if (self.parser.lazy[self.now().line]) {
+       return nok(code)
+     }
+-
+     if (markdownLineEnding(code)) {
+-      effects.enter(types.lineEnding)
+-      effects.consume(code)
+-      effects.exit(types.lineEnding)
+-      return furtherStart
++      return furtherStart(code)
+     }
++    return factorySpaceMinMax(effects, afterPrefix, onNotEnoughPrefix, 'linePrefix', 4, 4)(code)
++  }
+ 
+-    // To do: the code here in `micromark-js` is a bit different from
+-    // `markdown-rs` because there it can attempt spaces.
+-    // We can’t yet.
+-    return factorySpaceMinMax(
+-      effects,
+-      ok,
+-      onNotEnoughPrefix,
+-      types.linePrefix,
+-      constants.tabSize,
+-      constants.tabSize
+-    )(code)
++  /** @type {State} */
++  function afterPrefix(code) {
++    return effects.check(blankRest, blankContent, ok)(code)
++  }
++
++  /** @type {State} */
++  function blankContent(code) {
++    // A blank line is content only when code follows.
++    if (code === null) return nok(code)
++    if (markdownLineEnding(code)) return furtherStart(code)
++    effects.enter('codeFlowValue')
++    return blankInside(code)
++  }
++
++  /** @type {State} */
++  function blankInside(code) {
++    if (code === null || markdownLineEnding(code)) {
++      effects.exit('codeFlowValue')
++      return blankContent(code)
++    }
++    effects.consume(code)
++    return blankInside
+   }
+ 
+   /**
+@@ -176,3 +193,17 @@ function tokenizeFurtherStart(effects, ok, nok) {
+     return markdownLineEnding(code) ? furtherStart(code) : nok(code)
+   }
+ }
++
++
++/** @type {Construct} */
++const blankRest = {partial: true, tokenize: tokenizeBlankRest}
++
++/** @type {Tokenizer} */
++function tokenizeBlankRest(effects, ok, nok) {
++  return factorySpace(effects, after, 'linePrefix')
++
++  /** @type {State} */
++  function after(code) {
++    return code === null || markdownLineEnding(code) ? ok(code) : nok(code)
++  }
++}
+diff --git a/dev/lib/code-text.js b/dev/lib/code-text.js
+index 0f4096f7ba7d24f5e6e82cb31b55aaf7df80acd4..12f638a479c1ff634afe81ce9f2b2316adeb60b0 100644
+--- a/dev/lib/code-text.js
++++ b/dev/lib/code-text.js
+@@ -11,6 +11,7 @@
+  */
+ 
+ import {ok as assert} from 'devlop'
++import {factorySpace} from 'micromark-factory-space'
+ import {markdownLineEnding} from 'micromark-util-character'
+ import {codes, types} from 'micromark-util-symbol'
+ 
+@@ -25,6 +26,8 @@ export const codeText = {
+ // To do: next major: don’t resolve, like `markdown-rs`.
+ /** @type {Resolver} */
+ function resolveCodeText(events) {
++  // Whitespace at the start of a paragraph line is not content (CommonMark 4.8).
++  events = events.filter((event) => event[1].type !== 'linePrefix');
+   let tailExitIndex = events.length - 4
+   let headEnterIndex = 3
+   /** @type {number} */
+@@ -192,7 +195,7 @@ function tokenizeCodeText(effects, ok, nok) {
+       effects.enter(types.lineEnding)
+       effects.consume(code)
+       effects.exit(types.lineEnding)
+-      return between
++      return factorySpace(effects, between, 'linePrefix')
+     }
+ 
+     // Data.
+diff --git a/dev/lib/html-flow.js b/dev/lib/html-flow.js
+index 178b84627e53d9ebd560940e7c1b3a884a00f988..261a268b24b38fa627bdd2e8131b4c0386b9783a 100644
+--- a/dev/lib/html-flow.js
++++ b/dev/lib/html-flow.js
+@@ -313,8 +313,7 @@ function tokenizeHtmlFlow(effects, ok, nok) {
+ 
+       marker = constants.htmlComplete
+       // Do not support complete HTML when interrupting.
+-      return self.interrupt && !self.parser.lazy[self.now().line]
+-        ? nok(code)
++      return self.interrupt ? nok(code)
+         : closingTag
+           ? completeClosingTagAfter(code)
+           : completeAttributeNameBefore(code)
+diff --git a/dev/lib/html-text.js b/dev/lib/html-text.js
+index 386199fd79f026cae0c05ea860be519a47dc6960..2c2a30e5f9b5380b8fc6d9957f1dc32609310835 100644
+--- a/dev/lib/html-text.js
++++ b/dev/lib/html-text.js
+@@ -755,9 +755,7 @@ function tokenizeHtmlText(effects, ok, nok) {
+           effects,
+           lineEndingAfterPrefix,
+           types.linePrefix,
+-          self.parser.constructs.disable.null.includes('codeIndented')
+-            ? undefined
+-            : constants.tabSize
++          undefined
+         )(code)
+       : lineEndingAfterPrefix(code)
+   }
+diff --git a/dev/lib/label-end.js b/dev/lib/label-end.js
+index 005ced5a1c4eb9950544e3d55543a1feba86e2f8..1689421410237925c14645403bbeb5c8922a99cb 100644
+--- a/dev/lib/label-end.js
++++ b/dev/lib/label-end.js
+@@ -15,7 +15,7 @@ import {factoryDestination} from 'micromark-factory-destination'
+ import {factoryLabel} from 'micromark-factory-label'
+ import {factoryTitle} from 'micromark-factory-title'
+ import {factoryWhitespace} from 'micromark-factory-whitespace'
+-import {markdownLineEndingOrSpace} from 'micromark-util-character'
++import { markdownLineEnding, markdownLineEndingOrSpace } from 'micromark-util-character'
+ import {push, splice} from 'micromark-util-chunked'
+ import {normalizeIdentifier} from 'micromark-util-normalize-identifier'
+ import {resolveAll} from 'micromark-util-resolve-all'
+@@ -315,7 +315,7 @@ function tokenizeLabelEnd(effects, ok, nok) {
+     return effects.attempt(
+       referenceCollapsedConstruct,
+       labelEndOk,
+-      labelEndNok
++      effects.check(labelLike, labelEndNok, labelEndOk)
+     )(code)
+   }
+ 
+@@ -656,3 +656,56 @@ function tokenizeReferenceCollapsed(effects, ok, nok) {
+     return nok(code)
+   }
+ }
++
++
++/** @type {Construct} */
++const labelLike = {partial: true, tokenize: tokenizeLabelLike}
++
++/**
++ * Brackets after a defined label. Without them the label is a shortcut
++ * reference, as in `[a][` and `[a][b`.
++ *
++ * @type {Tokenizer}
++ */
++function tokenizeLabelLike(effects, ok, nok) {
++  let size = 0
++  return start
++
++  /** @type {State} */
++  function start(code) {
++    effects.enter('data')
++    effects.consume(code)
++    return inside
++  }
++
++  /** @type {State} */
++  function inside(code) {
++    if (code === null || code === 91 || size > 999) return nok(code)
++    if (code === 93) {
++      effects.consume(code)
++      effects.exit('data')
++      return ok
++    }
++    if (markdownLineEnding(code)) {
++      effects.exit('data')
++      effects.enter('lineEnding')
++      effects.consume(code)
++      effects.exit('lineEnding')
++      effects.enter('data')
++      return inside
++    }
++    size++
++    effects.consume(code)
++    return code === 92 ? escape : inside
++  }
++
++  /** @type {State} */
++  function escape(code) {
++    if (code === 91 || code === 92 || code === 93) {
++      size++
++      effects.consume(code)
++      return inside
++    }
++    return inside(code)
++  }
++}
+diff --git a/lib/attention.js b/lib/attention.js
+index 4ad162d3eb078120a83a6f3088dcd7070ee361db..3f568fdcf6928e36f259ef920911d3766cd3dd2d 100644
+--- a/lib/attention.js
++++ b/lib/attention.js
+@@ -52,7 +52,7 @@ function resolveAllAttention(events, context) {
+           // and the close size *is not* a multiple of three,
+           // but the sum of the opening and closing size *is* multiple of three,
+           // then don’t match.
+-          if ((events[open][1]._close || events[index][1]._open) && (events[index][1].end.offset - events[index][1].start.offset) % 3 && !((events[open][1].end.offset - events[open][1].start.offset + events[index][1].end.offset - events[index][1].start.offset) % 3)) {
++          if ((events[open][1]._close || events[index][1]._open) && events[index][1]._size % 3 && !((events[open][1]._size + events[index][1]._size) % 3)) {
+             continue;
+           }
+ 
+@@ -194,6 +194,8 @@ function tokenizeAttention(effects, ok) {
+       return inside;
+     }
+     const token = effects.exit('attentionSequence');
++    // The rule of 3 uses the length of the whole run (CommonMark rules 9 and 10).
++    token._size = token.end.offset - token.start.offset;
+ 
+     // To do: next major: move this to resolver, just like `markdown-rs`.
+     const after = classifyCharacter(code);
+diff --git a/lib/autolink.js b/lib/autolink.js
+index a73d2b5c6582704ae5e5f1120fa793769df0771b..bf792890e3370813847e327d34880c043ba4fb5f 100644
+--- a/lib/autolink.js
++++ b/lib/autolink.js
+@@ -160,7 +160,7 @@ function tokenizeAutolink(effects, ok, nok) {
+       effects.consume(code);
+       return emailAtSignOrDot;
+     }
+-    if (asciiAtext(code)) {
++    if (code === 33 || asciiAtext(code)) {
+       effects.consume(code);
+       return emailAtext;
+     }
+diff --git a/lib/code-fenced.js b/lib/code-fenced.js
+index 3eae6334721a309a62f2126e785f0cc0050ed9b1..b6c14af1e1d2804c77a11baeacbd5fc000cd3f13 100644
+--- a/lib/code-fenced.js
++++ b/lib/code-fenced.js
+@@ -33,6 +33,8 @@ function tokenizeCodeFenced(effects, ok, nok) {
+   };
+   let initialPrefix = 0;
+   let sizeOpen = 0;
++  // Lengths of the first and the last line ending.
++  const lineEndingSizes = [0, 0];
+   /** @type {NonNullable<Code>} */
+   let marker;
+   return start;
+@@ -269,7 +271,7 @@ function tokenizeCodeFenced(effects, ok, nok) {
+    */
+   function beforeContentChunk(code) {
+     if (code === null || markdownLineEnding(code)) {
+-      return effects.check(nonLazyContinuation, atNonLazyBreak, after)(code);
++      return effects.check(nonLazyContinuation, atNonLazyBreak, afterContent)(code);
+     }
+     effects.enter("codeFlowValue");
+     return contentChunk(code);
+@@ -296,6 +298,19 @@ function tokenizeCodeFenced(effects, ok, nok) {
+     return contentChunk;
+   }
+ 
++  /**
++   * After code with no closing fence. The last line is content, also when it
++   * is blank, unless nothing follows the last line ending.
++   *
++   * @type {State}
++   */
++  function afterContent(code) {
++    const token = effects.exit('codeFenced')
++    token._lastLineIsContent = code !== null || self.parser._lastLineExists === true
++    token._lineEndingSizes = lineEndingSizes
++    return ok(code)
++  }
++
+   /**
+    * After code.
+    *
+@@ -309,7 +324,7 @@ function tokenizeCodeFenced(effects, ok, nok) {
+    * @type {State}
+    */
+   function after(code) {
+-    effects.exit("codeFenced");
++    effects.exit('codeFenced')._lineEndingSizes = lineEndingSizes
+     return ok(code);
+   }
+ 
+@@ -328,6 +343,8 @@ function tokenizeCodeFenced(effects, ok, nok) {
+      * @type {State}
+      */
+     function startBefore(code) {
++      lineEndingSizes[1] = code === -3 ? 2 : 1
++      if (!lineEndingSizes[0]) lineEndingSizes[0] = lineEndingSizes[1]
+       effects.enter("lineEnding");
+       effects.consume(code);
+       effects.exit("lineEnding");
+diff --git a/lib/code-indented.js b/lib/code-indented.js
+index 8b10da838c1e66e1a1eceada273aa1640a8eb142..84d3293ae27a2aceb3bc07dc2a9fbd1e5c39a504 100644
+--- a/lib/code-indented.js
++++ b/lib/code-indented.js
+@@ -7,7 +7,7 @@
+  * } from 'micromark-util-types'
+  */
+ 
+-import { factorySpaceMinMax } from 'micromark-factory-space';
++import { factorySpace, factorySpaceMinMax } from 'micromark-factory-space';
+ import { markdownLineEnding, markdownSpace } from 'micromark-util-character';
+ /** @type {Construct} */
+ export const codeIndented = {
+@@ -121,22 +121,47 @@ function tokenizeFurtherStart(effects, ok, nok) {
+    * @type {State}
+    */
+   function furtherStart(code) {
+-    // To do: improve `lazy` / `pierce` handling.
+-    // If this is a lazy line, it can’t be code.
++    // The first call is at the line ending after code.
++    effects.enter('lineEnding')
++    effects.consume(code)
++    effects.exit('lineEnding')
++    return lineStart
++  }
++
++  /** @type {State} */
++  function lineStart(code) {
++    // A lazy line cannot continue the code.
+     if (self.parser.lazy[self.now().line]) {
+-      return nok(code);
++      return nok(code)
+     }
+     if (markdownLineEnding(code)) {
+-      effects.enter("lineEnding");
+-      effects.consume(code);
+-      effects.exit("lineEnding");
+-      return furtherStart;
++      return furtherStart(code)
+     }
++    return factorySpaceMinMax(effects, afterPrefix, onNotEnoughPrefix, 'linePrefix', 4, 4)(code)
++  }
+ 
+-    // To do: the code here in `micromark-js` is a bit different from
+-    // `markdown-rs` because there it can attempt spaces.
+-    // We can’t yet.
+-    return factorySpaceMinMax(effects, ok, onNotEnoughPrefix, "linePrefix", 4, 4)(code);
++  /** @type {State} */
++  function afterPrefix(code) {
++    return effects.check(blankRest, blankContent, ok)(code)
++  }
++
++  /** @type {State} */
++  function blankContent(code) {
++    // A blank line is content only when code follows.
++    if (code === null) return nok(code)
++    if (markdownLineEnding(code)) return furtherStart(code)
++    effects.enter('codeFlowValue')
++    return blankInside(code)
++  }
++
++  /** @type {State} */
++  function blankInside(code) {
++    if (code === null || markdownLineEnding(code)) {
++      effects.exit('codeFlowValue')
++      return blankContent(code)
++    }
++    effects.consume(code)
++    return blankInside
+   }
+ 
+   /**
+@@ -157,3 +182,16 @@ function tokenizeFurtherStart(effects, ok, nok) {
+     return markdownLineEnding(code) ? furtherStart(code) : nok(code);
+   }
+ }
++
++/** @type {Construct} */
++const blankRest = {partial: true, tokenize: tokenizeBlankRest}
++
++/** @type {Tokenizer} */
++function tokenizeBlankRest(effects, ok, nok) {
++  return factorySpace(effects, after, 'linePrefix')
++
++  /** @type {State} */
++  function after(code) {
++    return code === null || markdownLineEnding(code) ? ok(code) : nok(code)
++  }
++}
+diff --git a/lib/code-text.js b/lib/code-text.js
+index c31568e892015ff204b81f0693506bd1a20069c6..6a107dce6a23913bbc2399303d1d9f88561a422b 100644
+--- a/lib/code-text.js
++++ b/lib/code-text.js
+@@ -11,6 +11,7 @@
+  */
+ 
+ import { markdownLineEnding } from 'micromark-util-character';
++import { factorySpace } from 'micromark-factory-space';
+ /** @type {Construct} */
+ export const codeText = {
+   name: 'codeText',
+@@ -22,6 +23,8 @@ export const codeText = {
+ // To do: next major: don’t resolve, like `markdown-rs`.
+ /** @type {Resolver} */
+ function resolveCodeText(events) {
++  // Whitespace at the start of a paragraph line is not content (CommonMark 4.8).
++  events = events.filter((event) => event[1].type !== 'linePrefix');
+   let tailExitIndex = events.length - 4;
+   let headEnterIndex = 3;
+   /** @type {number} */
+@@ -166,7 +169,7 @@ function tokenizeCodeText(effects, ok, nok) {
+       effects.enter("lineEnding");
+       effects.consume(code);
+       effects.exit("lineEnding");
+-      return between;
++      return factorySpace(effects, between, 'linePrefix');
+     }
+ 
+     // Data.
+diff --git a/lib/html-flow.js b/lib/html-flow.js
+index 4d03b502767c9f30097db18713bf51f0da3d929c..0f5b032fdd66276cad66123ac33315fc7e3759b5 100644
+--- a/lib/html-flow.js
++++ b/lib/html-flow.js
+@@ -280,7 +280,7 @@ function tokenizeHtmlFlow(effects, ok, nok) {
+       }
+       marker = 7;
+       // Do not support complete HTML when interrupting.
+-      return self.interrupt && !self.parser.lazy[self.now().line] ? nok(code) : closingTag ? completeClosingTagAfter(code) : completeAttributeNameBefore(code);
++      return self.interrupt ? nok(code) : closingTag ? completeClosingTagAfter(code) : completeAttributeNameBefore(code);
+     }
+ 
+     // ASCII alphanumerical and `-`.
+diff --git a/lib/html-text.js b/lib/html-text.js
+index a455bb09227fc88e0e72932bdd1a3daa00885910..0e5baae0eaf5ecacf229f22daf8f2870cb937455 100644
+--- a/lib/html-text.js
++++ b/lib/html-text.js
+@@ -654,7 +654,7 @@ function tokenizeHtmlText(effects, ok, nok) {
+   function lineEndingAfter(code) {
+     // Always populated by defaults.
+ 
+-    return markdownSpace(code) ? factorySpace(effects, lineEndingAfterPrefix, "linePrefix", self.parser.constructs.disable.null.includes('codeIndented') ? undefined : 4)(code) : lineEndingAfterPrefix(code);
++    return markdownSpace(code) ? factorySpace(effects, lineEndingAfterPrefix, "linePrefix", undefined)(code) : lineEndingAfterPrefix(code);
+   }
+ 
+   /**
+diff --git a/lib/label-end.js b/lib/label-end.js
+index ec3fc13e9e2e7d28947273e23439e952649af362..561f8696369f9050d413e8adc5cece8eb7994b9c 100644
+--- a/lib/label-end.js
++++ b/lib/label-end.js
+@@ -14,7 +14,7 @@ import { factoryDestination } from 'micromark-factory-destination';
+ import { factoryLabel } from 'micromark-factory-label';
+ import { factoryTitle } from 'micromark-factory-title';
+ import { factoryWhitespace } from 'micromark-factory-whitespace';
+-import { markdownLineEndingOrSpace } from 'micromark-util-character';
++import { markdownLineEnding, markdownLineEndingOrSpace } from 'micromark-util-character';
+ import { push, splice } from 'micromark-util-chunked';
+ import { normalizeIdentifier } from 'micromark-util-normalize-identifier';
+ import { resolveAll } from 'micromark-util-resolve-all';
+@@ -267,7 +267,7 @@ function tokenizeLabelEnd(effects, ok, nok) {
+    * @type {State}
+    */
+   function referenceNotFull(code) {
+-    return effects.attempt(referenceCollapsedConstruct, labelEndOk, labelEndNok)(code);
++    return effects.attempt(referenceCollapsedConstruct, labelEndOk, effects.check(labelLike, labelEndNok, labelEndOk))(code);
+   }
+ 
+   /**
+@@ -559,3 +559,55 @@ function tokenizeReferenceCollapsed(effects, ok, nok) {
+     return nok(code);
+   }
+ }
++
++/** @type {Construct} */
++const labelLike = {partial: true, tokenize: tokenizeLabelLike}
++
++/**
++ * Brackets after a defined label. Without them the label is a shortcut
++ * reference, as in `[a][` and `[a][b`.
++ *
++ * @type {Tokenizer}
++ */
++function tokenizeLabelLike(effects, ok, nok) {
++  let size = 0
++  return start
++
++  /** @type {State} */
++  function start(code) {
++    effects.enter('data')
++    effects.consume(code)
++    return inside
++  }
++
++  /** @type {State} */
++  function inside(code) {
++    if (code === null || code === 91 || size > 999) return nok(code)
++    if (code === 93) {
++      effects.consume(code)
++      effects.exit('data')
++      return ok
++    }
++    if (markdownLineEnding(code)) {
++      effects.exit('data')
++      effects.enter('lineEnding')
++      effects.consume(code)
++      effects.exit('lineEnding')
++      effects.enter('data')
++      return inside
++    }
++    size++
++    effects.consume(code)
++    return code === 92 ? escape : inside
++  }
++
++  /** @type {State} */
++  function escape(code) {
++    if (code === 91 || code === 92 || code === 93) {
++      size++
++      effects.consume(code)
++      return inside
++    }
++    return inside(code)
++  }
++}

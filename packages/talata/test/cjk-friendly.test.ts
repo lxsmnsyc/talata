@@ -93,6 +93,15 @@ const inputs = [
   '漢_a@b.c',
   '漢_a@.c',
   'x_a@b.c',
+  // An email that starts before the `_` still holds it, with positions.
+  '+_@.o',
+  'a_@.c',
+  'first_last@b.c',
+  '*x* a_b@c.d',
+  // The look-behind past a variation selector stops at a NUL.
+  '\0\ufe01_か_',
+  '漢\0\ufe00_か_',
+  '~\0\ufe01~',
 ];
 
 describe('reference examples', () => {

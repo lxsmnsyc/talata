@@ -9,6 +9,7 @@ import { transforms } from '../src/core/transform';
 import { inlineRules } from '../src/inline';
 import { acorn, parseReference, parseTalata } from './parsers';
 import type { ExtensionName, ExtensionOptions } from './parsers';
+import { measureGrowth } from './timing';
 
 // Contract tests for `roadmaps/v2/contracts/block-layers.md` (design D).
 //
@@ -558,16 +559,14 @@ test("'{a\\n:::x\\n}x\\n'.repeat(n) with [directive, mdx] grows under 8x per 4x 
   // More shapes and the acorn case are in `mdx-growth.test.ts`. Linear is
   // 4, quadratic 16. At 1000 units a parse took under 1 ms, so CI timer noise
   // pushed the ratio past 5; the sizes are larger and the bound 8.
-  const best = (count: number): number => {
-    const text = '{a\n:::x\n}x\n'.repeat(count);
-    let fastest = Infinity;
-    for (let run = 0; run < 7; run++) {
-      const start = performance.now();
+  const ratio = measureGrowth(
+    (count) => '{a\n:::x\n}x\n'.repeat(count),
+    (text) => {
       parseTalata(text, false, names);
-      fastest = Math.min(fastest, performance.now() - start);
-    }
-    return fastest;
-  };
-  best(4000);
-  expect(best(64_000) / best(16_000)).toBeLessThan(8);
+    },
+    16_000,
+    8,
+    7,
+  );
+  expect(ratio).toBeLessThan(8);
 });

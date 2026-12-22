@@ -14,7 +14,7 @@ export interface Source {
   lastLine: number;
   /**
    * The text before NUL was replaced, when it had one. The reference keeps a
-   * NUL as its own chunk, which changes some text values (see emphasis).
+   * NUL as its own chunk, which limits a look-behind in the CJK-friendly rules.
    */
   withNul: string | undefined;
 }

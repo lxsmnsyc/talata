@@ -322,11 +322,9 @@ class OpenHtml implements OpenBlock {
   end: number;
   value: string;
   closed: boolean;
-  keepsLazyContainers: boolean;
 
   constructor(kind: number, start: number, end: number, value: string, closed: boolean) {
     this.kind = kind;
-    this.keepsLazyContainers = kind === COMPLETE;
     this.start = start;
     this.end = end;
     this.value = value;
@@ -420,8 +418,8 @@ function startKind(state: BlockState, text: string, open: number, end: number): 
   if (blockNames.has(name)) {
     return !slash || (i + 1 < end && text.charCodeAt(i + 1) === GREATER_THAN) ? BASIC : 0;
   }
-  // Kind 7 cannot interrupt a paragraph, except a lazy one.
-  if (state.paragraph !== undefined && !state.lazy) {
+  // Kind 7 cannot interrupt a paragraph, so on a lazy line it continues it.
+  if (state.paragraph !== undefined) {
     return 0;
   }
   if (closing) {
