@@ -8,7 +8,7 @@ These inputs now follow the CommonMark spec, and their trees differ from `mdast-
 - A line with only an HTML tag such as `<b>` continues a paragraph in a block quote or list item.
 - Code spans and inline HTML leave out the whitespace at the start of a line.
 - Indented code leaves out blank lines at its end, and continues after a first line that ends a block quote or list item.
-- Fenced code without a closing fence keeps a blank line at its end when a block quote or list item ends it.
+- Fenced code without a closing fence keeps a blank line at its end when a block quote or list item ends it. The same goes for a last line that holds only a container prefix, such as `>`.
 - Titles in parentheses cannot hold a `(` without a backslash.
 - `[a][` and `[a][b` are a link and text when `a` is defined.
 - Two spaces after a tab at the end of a line make a hard break.

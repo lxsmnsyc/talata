@@ -261,7 +261,7 @@ talata follows the CommonMark spec where the reference does not:
 - A line with only an HTML tag, such as `<b>`, continues a paragraph in a block quote or list item (`> a\n<b>`). The reference starts an HTML block.
 - Code spans and inline HTML do not keep the whitespace at the start of a line (`` ` a\n ` ``).
 - Indented code does not keep blank lines at its end, also when they have more than 4 spaces. It also continues when its first line ends a block quote or list item (`  1)\n\ta\n\tb`).
-- Fenced code without a closing fence keeps a blank line at its end when a block quote or list item ends it (`- ~~~\n  a\n\nb`).
+- Fenced code without a closing fence keeps a blank line at its end when a block quote or list item ends it (`- ~~~\n  a\n\nb`). The same goes for a last line that holds only a container prefix, such as `>`.
 - A title in parentheses cannot hold a `(` without a backslash (`[a](b (c(d))`).
 - `[a][` and `[a][b` with a definition of `a` are a link and text.
 - Two spaces at the end of a line make a hard break after a tab too.
