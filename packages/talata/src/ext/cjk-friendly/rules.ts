@@ -43,7 +43,11 @@ function readSides(state: InlineState, start: number, end: number): Sides {
   const previous = codePointBefore(text, start, floor);
   const before = classifyCodePoint(previous);
   const previousStart = previous > 0xffff ? start - 2 : start - 1;
-  const beforePrimary = classifyPreceding(text, before, previous, previousStart, floor);
+  // The util looks back within one micromark chunk, and a NUL ends a chunk.
+  const isAfterNul = state.source.withNul?.charCodeAt(previousStart - 1) === 0;
+  const beforePrimary = isAfterNul
+    ? before
+    : classifyPreceding(text, before, previous, previousStart, floor);
   const next = codePointAt(text, end, state.end);
   return { previous, before, beforePrimary, next, after: classifyCodePoint(next) };
 }
@@ -117,10 +121,11 @@ function parseTildes(state: InlineState): boolean {
   return true;
 }
 
-// micromark tries the constructs of a later extension first, so at `_` the
-// CJK-friendly attention runs before GFM's email autolink (priority 90) and
-// takes the `_`. Between strikethrough and task lists, the resolvers keep
-// their order.
+// micromark tries the constructs of a later extension first, so the
+// CJK-friendly attention takes a `_` that an email would start with. An email
+// that starts before the `_` still holds it, so the autolink rule runs first
+// (priority 88) and turns down only emails that start with `_`. Between
+// strikethrough and task lists, the resolvers keep their order.
 export const cjkEmphasis: InlineRule = {
   name: 'cjkFriendlyEmphasis',
   priority: 89,
@@ -140,7 +145,7 @@ export const cjkStrikethrough: InlineRule = {
 
 export const cjkAutolinkLiteral: InlineRule = {
   name: 'cjkFriendlyAutolinkLiteral',
-  priority: autolinkLiteral.priority,
+  priority: 88,
   triggers: autolinkLiteral.triggers,
   gfm: true,
   parse: parseAutolinkLiteralAfterAttention,
