@@ -176,7 +176,7 @@ function tryRules(inline: InlineState, candidates: InlineRule[], pos: number): b
 /**
  * Parses the inline content of `ranges`. Soft line breaks stay in text
  * values with their raw line ending. Trailing whitespace before a line ending
- * becomes a hard break when it is two or more spaces with no tab.
+ * becomes a hard break when it ends in two or more spaces.
  */
 export function parseInline(
   state: DocumentState,

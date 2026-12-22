@@ -1,0 +1,107 @@
+diff --git a/dev/lib/initialize/document.js b/dev/lib/initialize/document.js
+index d33c77b25c9e7bfd0f290c2adcfe9b8f70cc9ca7..9392f8e52cded41a3b8c56f3c39c3b2927f04724 100644
+--- a/dev/lib/initialize/document.js
++++ b/dev/lib/initialize/document.js
+@@ -168,9 +168,8 @@ function initializeDocument(effects) {
+       // construct.
+       // To do: next major: remove `_gfmTableDynamicInterruptHack` (no longer
+       // needed in micromark-extension-gfm-table@1.0.6).
+-      self.interrupt = Boolean(
+-        childFlow.currentConstruct && !childFlow._gfmTableDynamicInterruptHack
+-      )
++      // Indented code is not a paragraph, so list starts have no limits after it.
++      self.interrupt = Boolean(childFlow.currentConstruct && childFlow.currentConstruct.name !== 'codeIndented' && !childFlow._gfmTableDynamicInterruptHack)
+     }
+ 
+     // Check if there is a new container.
+@@ -222,6 +221,8 @@ function initializeDocument(effects) {
+     )
+     continued++
+     stack.push([self.currentConstruct, self.containerState])
++    // Inside the new container there is no paragraph to interrupt.
++    self.interrupt = undefined;
+     // Try another.
+     return documentContinued(code)
+   }
+diff --git a/dev/lib/initialize/text.js b/dev/lib/initialize/text.js
+index af0ff9f50e4f912acde9c93b610413e2c1419254..cdd1be98dd4ff848598b4c00c3042b5134b27891 100644
+--- a/dev/lib/initialize/text.js
++++ b/dev/lib/initialize/text.js
+@@ -170,6 +170,8 @@ function resolveAllLineSuffixes(events, context) {
+       let size = 0
+       /** @type {boolean | undefined} */
+       let tabs
++      // Spaces after the last tab: two of them make a hard break.
++      let spaces = 0
+ 
+       while (index--) {
+         const chunk = chunks[index]
+@@ -178,6 +180,7 @@ function resolveAllLineSuffixes(events, context) {
+           bufferIndex = chunk.length
+ 
+           while (chunk.charCodeAt(bufferIndex - 1) === codes.space) {
++            if (!tabs) spaces++;
+             size++
+             bufferIndex--
+           }
+@@ -210,8 +213,7 @@ function resolveAllLineSuffixes(events, context) {
+         const token = {
+           type:
+             eventIndex === events.length ||
+-            tabs ||
+-            size < constants.hardBreakPrefixSizeMin
++            spaces < constants.hardBreakPrefixSizeMin
+               ? types.lineSuffix
+               : types.hardBreakTrailing,
+           start: {
+diff --git a/lib/initialize/document.js b/lib/initialize/document.js
+index 0089c9108e77c2d00e711a899ff6c8575deecf52..820dd60c9ffce9d236638cc782c242b86129460a 100644
+--- a/lib/initialize/document.js
++++ b/lib/initialize/document.js
+@@ -146,7 +146,8 @@ function initializeDocument(effects) {
+       // construct.
+       // To do: next major: remove `_gfmTableDynamicInterruptHack` (no longer
+       // needed in micromark-extension-gfm-table@1.0.6).
+-      self.interrupt = Boolean(childFlow.currentConstruct && !childFlow._gfmTableDynamicInterruptHack);
++      // Indented code is not a paragraph, so list starts have no limits after it.
++      self.interrupt = Boolean(childFlow.currentConstruct && childFlow.currentConstruct.name !== 'codeIndented' && !childFlow._gfmTableDynamicInterruptHack);
+     }
+ 
+     // Check if there is a new container.
+@@ -181,6 +182,8 @@ function initializeDocument(effects) {
+   function containerContinue(code) {
+     continued++;
+     stack.push([self.currentConstruct, self.containerState]);
++    // Inside the new container there is no paragraph to interrupt.
++    self.interrupt = undefined;
+     // Try another.
+     return documentContinued(code);
+   }
+diff --git a/lib/initialize/text.js b/lib/initialize/text.js
+index f9c110be7f67d070fb9f8c12cf436dc0efabcd3b..0c99289324140640745b139e0bdc6b9a74bc3a39 100644
+--- a/lib/initialize/text.js
++++ b/lib/initialize/text.js
+@@ -155,11 +155,14 @@ function resolveAllLineSuffixes(events, context) {
+       let size = 0;
+       /** @type {boolean | undefined} */
+       let tabs;
++      // Spaces after the last tab: two of them make a hard break.
++      let spaces = 0;
+       while (index--) {
+         const chunk = chunks[index];
+         if (typeof chunk === 'string') {
+           bufferIndex = chunk.length;
+           while (chunk.charCodeAt(bufferIndex - 1) === 32) {
++            if (!tabs) spaces++;
+             size++;
+             bufferIndex--;
+           }
+@@ -187,7 +190,7 @@ function resolveAllLineSuffixes(events, context) {
+       }
+       if (size) {
+         const token = {
+-          type: eventIndex === events.length || tabs || size < 2 ? "lineSuffix" : "hardBreakTrailing",
++          type: eventIndex === events.length || spaces < 2 ? "lineSuffix" : "hardBreakTrailing",
+           start: {
+             _bufferIndex: index ? bufferIndex : data.start._bufferIndex + bufferIndex,
+             _index: data.start._index + index,

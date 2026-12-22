@@ -1,0 +1,110 @@
+diff --git a/dev/lib/index.js b/dev/lib/index.js
+index 59b28c9fa3f48d437268648dd8bb93618b48109a..f77ae3d19653a45144b3ffaf5bbf80efb35eccd3 100644
+--- a/dev/lib/index.js
++++ b/dev/lib/index.js
+@@ -181,9 +181,9 @@ function compiler(options) {
+       labelText: onexitlabeltext,
+       lineEnding: onexitlineending,
+       link: closer(onexitlink),
+-      listItem: closer(),
+-      listOrdered: closer(),
+-      listUnordered: closer(),
++      listItem: closer(onexitspread),
++      listOrdered: closer(onexitspread),
++      listUnordered: closer(onexitspread),
+       paragraph: closer(),
+       referenceString: onexitreferencestring,
+       resourceDestinationString: onexitresourcedestinationstring,
+@@ -329,6 +329,27 @@ function compiler(options) {
+     }
+   }
+ 
++  /**
++   * Blank lines between children make a list or item loose, also when a nested
++   * list ends on them because of a block quote prefix.
++   *
++   * @this {CompileContext}
++   * @type {Handle}
++   */
++  function onexitspread() {
++    const node = this.stack[this.stack.length - 1]
++    let index = 0
++    while (++index < node.children.length) {
++      let last = node.children[index - 1]
++      while ((last.type === 'list' || last.type === 'listItem') && last.children.length > 0) {
++        last = last.children[last.children.length - 1]
++      }
++      if (node.children[index].position.start.line - last.position.end.line >= 2) {
++        node.spread = true
++      }
++    }
++  }
++
+   /**
+    * @param {Array<Event>} events
+    *   Events, ending with the list to prepare.
+@@ -431,7 +452,8 @@ function compiler(options) {
+ 
+               if (lineIndex) {
+                 events[lineIndex][1].type = types.lineEndingBlank
+-                listSpread = true
++                // Blank lines after the last item do not make the list loose.
++                if (event[1].type === 'listItemPrefix') listSpread = true
+               }
+ 
+               tailEvent[1].type = types.lineEnding
+diff --git a/lib/index.js b/lib/index.js
+index f7f6ef0d07043b0cf5b835ac1b7f9751d64ff90d..ebd24dc97a25b5b35512b1eadeb9e5fb6b7a4e0c 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -171,9 +171,9 @@ function compiler(options) {
+       labelText: onexitlabeltext,
+       lineEnding: onexitlineending,
+       link: closer(onexitlink),
+-      listItem: closer(),
+-      listOrdered: closer(),
+-      listUnordered: closer(),
++      listItem: closer(onexitspread),
++      listOrdered: closer(onexitspread),
++      listUnordered: closer(onexitspread),
+       paragraph: closer(),
+       referenceString: onexitreferencestring,
+       resourceDestinationString: onexitresourcedestinationstring,
+@@ -308,6 +308,27 @@ function compiler(options) {
+     }
+   }
+ 
++  /**
++   * Blank lines between children make a list or item loose, also when a nested
++   * list ends on them because of a block quote prefix.
++   *
++   * @this {CompileContext}
++   * @type {Handle}
++   */
++  function onexitspread() {
++    const node = this.stack[this.stack.length - 1]
++    let index = 0
++    while (++index < node.children.length) {
++      let last = node.children[index - 1]
++      while ((last.type === 'list' || last.type === 'listItem') && last.children.length > 0) {
++        last = last.children[last.children.length - 1]
++      }
++      if (node.children[index].position.start.line - last.position.end.line >= 2) {
++        node.spread = true
++      }
++    }
++  }
++
+   /**
+    * @param {Array<Event>} events
+    *   Events, ending with the list to prepare.
+@@ -385,7 +406,8 @@ function compiler(options) {
+               if (tailEvent[0] === 'exit') continue;
+               if (lineIndex) {
+                 events[lineIndex][1].type = "lineEndingBlank";
+-                listSpread = true;
++                // Blank lines after the last item do not make the list loose.
++                if (event[1].type === 'listItemPrefix') listSpread = true;
+               }
+               tailEvent[1].type = "lineEnding";
+               lineIndex = tailIndex;

@@ -82,9 +82,14 @@ export function endRange(state: InlineState): void {
   const end = state.end;
   let whitespace = end;
   let tabs = false;
+  // Spaces after the last tab: two of them make a hard break.
+  let spaces = 0;
   while (whitespace > state.run) {
     const code = text.charCodeAt(whitespace - 1);
     if (code === SPACE) {
+      if (!tabs) {
+        spaces++;
+      }
       whitespace--;
     } else if (code === TAB) {
       tabs = true;
@@ -116,7 +121,7 @@ export function endRange(state: InlineState): void {
     }
     return;
   }
-  if (!tabs && end - whitespace >= 2) {
+  if (spaces >= 2) {
     pushNode(state, {
       type: 'break',
       position: { start: point(state.source, whitespace), end: point(state.source, next) },

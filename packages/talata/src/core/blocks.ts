@@ -7,7 +7,7 @@ import thematicBreak, { isThematicBreak } from '../blocks/thematic-break';
 import { CR, LF } from './chars';
 import { documentPass, textPass } from './chunks';
 import type { ChunkQueue } from './chunks';
-import { createLine, isLastLine, measureLine } from './line';
+import { createLine, measureLine } from './line';
 import type { Line } from './line';
 import type { Registry } from './registry';
 import { SPAN_SIZE } from './spans';
@@ -29,14 +29,12 @@ export interface BlockState extends DocumentState {
   lazy: boolean;
   /**
    * The open leaf at the tip when every container matched the line, whether
-   * or not it continued; undefined otherwise. Lists refuse some starts after
-   * indented code (`    a\n2. b`), as after a paragraph.
+   * or not it continued; undefined otherwise.
    */
   tip: OpenBlock | undefined;
   /**
    * True when an open container did not match the line and no container
    * started on it (micromark's lazy line, with or without a paragraph).
-   * Indented code that starts on such a line ends with it.
    */
   unmatched: boolean;
   /**
@@ -200,14 +198,6 @@ export interface OpenBlock {
    */
   interruptible?: boolean;
   /**
-   * Leaves: when true and the block interrupts a lazy paragraph on a line
-   * that has a line ending, the containers that did not match stay open and
-   * the block goes in the paragraph's container. micromark cannot finish the
-   * interrupt check of kind 7 HTML before the next line, so it does not exit
-   * those containers (`> a\n<x>\n> c` keeps `<x>\nc` in the quote).
-   */
-  keepsLazyContainers?: boolean;
-  /**
    * Containers: whether `block` may be a direct child. When a new block
    * starts and the matched container refuses it, the container closes, and
    * so on up. A list accepts only list items. Leave it out to accept all.
@@ -294,7 +284,6 @@ function createNestedRoot(): TrackedContainer {
     quoteLine: -1,
     openChild: undefined,
     closeEnd: -1,
-    interruptLine: -1,
     continue(): boolean {
       return true;
     },
@@ -685,15 +674,6 @@ export class BlockParser implements BlockState {
     let from = start;
     let tab = partialTab;
     for (;;) {
-      if (
-        this.lazy &&
-        current.keepsLazyContainers === true &&
-        !isLastLine(line) &&
-        this.flowMark?.block !== current
-      ) {
-        // Close only the paragraph; the block takes its place.
-        this.containerIndex = stack.length - 2;
-      }
       this.attach(current);
       this.paragraph = undefined;
       this.lazy = false;

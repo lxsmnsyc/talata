@@ -442,12 +442,10 @@ The strikethrough rules follow the `gfm` option, so there is one factory.
 
 A few inputs give a tree that differs from the reference:
 
-- Emphasis follows the CommonMark spec on inputs such as `3*4=*12**`, where a run of `*` or `_` pairs more than once. talata gives `3*4=<em>12</em>*`, and the reference `3<em>4=<em>12</em></em>` ([micromark#284](https://github.com/micromark/micromark/issues/284)).
+- talata follows the CommonMark spec on inputs where the reference does not, such as `3*4=*12**`, `a\n> 2. b` and `> a\n<b>`. The [README](../packages/talata/README.md#differences-from-the-reference) lists them.
 - The reference never finishes on `[^n]: x\n\n![ \n^n]` with GFM. talata parses it.
 - The reference throws a `RangeError` on a paragraph with more than about 70,000 literal autolinks. talata parses it.
 - With `anywhere: true`, a frontmatter matter that interrupts a lazy paragraph in a block quote or list (`> a\n---\nb\n---`) stays outside the quote in talata. The reference puts it inside.
-
-The [README](../packages/talata/README.md#differences-from-the-reference) lists the cases where talata follows the reference and not the spec.
 
 ## Check your output
 

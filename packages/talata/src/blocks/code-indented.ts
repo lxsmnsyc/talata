@@ -1,6 +1,5 @@
 import type { Code } from 'mdast';
 import type { BlockRule, BlockState, OpenBlock } from '../core/blocks';
-import { CR, LF } from '../core/chars';
 import { consumeColumns, isLastLine } from '../core/line';
 import type { Line } from '../core/line';
 import { point, skipLineEnding } from '../core/source';
@@ -27,49 +26,37 @@ export function lineContent(line: Line, columns: number): string {
   return value;
 }
 
-function continueCode(_state: BlockState, line: Line): boolean {
-  return line.blank || line.indent >= 4;
-}
-
-function continueNever(): boolean {
-  return false;
-}
-
 class OpenIndentedCode implements OpenBlock {
-  name: string;
+  name = 'codeIndented';
   isContainer = false;
   acceptsLazy = false;
   start: number;
-  /** End of the last line with 4 columns of indentation. */
+  /** End of the last line that is not blank. */
   end: number;
   /** End of the last line seen. */
   last: number;
   value: string;
-  /** Line endings of blank lines that may still turn out to be trailing. */
+  /** Blank lines that may still turn out to be trailing. */
   pending = '';
 
-  constructor(start: number, end: number, value: string, single: boolean) {
+  constructor(start: number, end: number, value: string) {
     this.start = start;
     this.end = end;
     this.last = end;
     this.value = value;
-    // micromark checks for a lazy line at the line's end before it looks for
-    // more code, so code started on one never continues (`>\n    a\n    b`).
-    this.continue = single ? continueNever : continueCode;
-    // micromark has ended such code at its line ending, so lists after it
-    // are not restricted (`BlockState.tip` tests the name `codeIndented`).
-    this.name = single ? 'codeIndentedLine' : 'codeIndented';
   }
 
-  continue: (state: BlockState, line: Line) => boolean;
+  continue(_state: BlockState, line: Line): boolean {
+    return line.blank || line.indent >= 4;
+  }
 
   addLine(state: BlockState, line: Line): void {
     const text = state.source.text;
     const eol = text.slice(this.last, skipLineEnding(text, this.last));
     this.last = line.end;
-    if (line.indent < 4) {
-      // A blank line with less indentation: kept only if code follows.
-      this.pending += eol;
+    if (line.blank) {
+      // Kept only if code follows, with the whitespace past the indentation.
+      this.pending += eol + (line.indent < 4 ? '' : lineContent(line, 4));
       return;
     }
     this.value += this.pending + eol + lineContent(line, 4);
@@ -78,20 +65,11 @@ class OpenIndentedCode implements OpenBlock {
   }
 
   close(state: BlockState): Code {
-    // A last line with nothing after its indentation leaves a line ending at
-    // the end of the value; the reference drops one.
-    let value = this.value;
-    const last = value.charCodeAt(value.length - 1);
-    if (last === LF) {
-      value = value.slice(0, value.charCodeAt(value.length - 2) === CR ? -2 : -1);
-    } else if (last === CR) {
-      value = value.slice(0, -1);
-    }
     return {
       type: 'code',
       lang: null,
       meta: null,
-      value,
+      value: this.value,
       position: { start: point(state.source, this.start), end: point(state.source, this.end) },
     };
   }
@@ -101,13 +79,13 @@ const codeIndented: BlockRule = {
   name: 'codeIndented',
   priority: 800,
   canInterruptParagraph: false,
-  start(state: BlockState, line: Line): OpenBlock | undefined {
+  start(_state: BlockState, line: Line): OpenBlock | undefined {
     if (line.indent < 4) {
       return undefined;
     }
     const start = line.start;
     const value = lineContent(line, 4);
-    return new OpenIndentedCode(start, line.end, value, state.unmatched);
+    return new OpenIndentedCode(start, line.end, value);
   },
 };
 

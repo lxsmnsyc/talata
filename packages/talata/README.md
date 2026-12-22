@@ -247,24 +247,30 @@ Each extension adds to a bundle only when imported: `talata/frontmatter` is 1.3 
 - Every CommonMark 0.31.2 spec example and every GFM spec example, with and without GFM, gives the same tree as the reference.
 - Every file of the benchmark corpus gives the same tree, positions included.
 - Emphasis gives the same HTML as `commonmark.js` on every text of 3 to 7 characters over `*`, `_`, a letter, a period and a space, and on 20,000 random texts with longer runs.
+- Blocks and links give the same HTML as `commonmark.js` on 8,712 combinations of three container lines and on 20,000 random documents.
 - A differential fuzzer compares talata with the reference on generated documents: @@FUZZ@@
 
-In these tests, the reference has one patch: its emphasis uses the length of the whole delimiter run in the rule of 3, as the spec says (`patches/` in the repository).
+In these tests, the reference has patches for the inputs where it does not follow the CommonMark spec (`patches/` in the repository). The next section lists them.
 
 ## Differences from the reference
 
-In emphasis, talata follows the CommonMark spec where the reference does not. The spec's [rule of 3](https://spec.commonmark.org/0.31.2/#can-open-emphasis) compares the lengths of whole delimiter runs. The reference compares what is left of the runs after earlier pairs ([micromark#284](https://github.com/micromark/micromark/issues/284)). `3*4=*12**` gives `3*4=<em>12</em>*` in talata, as in `commonmark.js`, and `3<em>4=<em>12</em></em>` in the reference.
+talata follows the CommonMark spec where the reference does not:
 
-These cases still follow the reference and not the spec:
+- Emphasis compares the lengths of whole delimiter runs in the [rule of 3](https://spec.commonmark.org/0.31.2/#can-open-emphasis). The reference compares what is left of the runs after earlier pairs ([micromark#284](https://github.com/micromark/micromark/issues/284)). `3*4=*12**` gives `3*4=<em>12</em>*` in talata and `3<em>4=<em>12</em></em>` in the reference.
+- A list can start with any number, or with an empty item, unless it interrupts a paragraph. The reference also refuses these after indented code (`    a\n2. b`) and in a block quote after a paragraph (`a\n> 2. b`).
+- A line with only an HTML tag, such as `<b>`, continues a paragraph in a block quote or list item (`> a\n<b>`). The reference starts an HTML block.
+- Code spans and inline HTML do not keep the whitespace at the start of a line (`` ` a\n ` ``).
+- Indented code does not keep blank lines at its end, also when they have more than 4 spaces. It also continues when its first line ends a list item (`  1)\n\ta\n\tb`).
+- A title in parentheses cannot hold a `(` without a backslash (`[a](b (c(d))`).
+- `[a][` and `[a][b` with a definition of `a` are a link and text.
+- Two spaces at the end of a line make a hard break after a tab too.
+- Email autolinks can hold a `!` (`<a!b@c.d>`).
+- Blank lines at the end of a list in a block quote do not make the list loose. Blank lines after a nested list there make the outer list loose.
 
-- After indented code, or in a block quote right after a paragraph, a numbered list must start with 1 and an empty list item starts no list (`    a\n2. b`, `a\n> 2. b`). The spec has these limits only for a list that interrupts a paragraph.
-- A kind 7 HTML line after a paragraph in a block quote or list item ends the container (`> a\n<b>`). In the spec, it continues the paragraph.
-- A code span keeps the spaces at the start of a line that holds its closing backticks (`` ` a\n ` ``).
+One difference from the spec is left. A tab at the end of a paragraph line is not in the text, as in the reference. HTML shows both the same way.
 
 Other cases that may surprise you, all of which talata reproduces from the reference:
 
-- Kind 7 HTML on a lazy line stays inside its containers.
-- Indented code on a lazy line is one line long.
 - Fenced code trims one line ending from each end of its value.
 - An emphasis run next to a NUL keeps its whole value.
 - List items end at the closing event after a child that kept its line ending.

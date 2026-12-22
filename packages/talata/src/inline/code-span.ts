@@ -1,12 +1,12 @@
 import type { InlineRule, InlineState } from '../core/inline';
 import { point, skipLineEnding } from '../core/source';
 import { createExhausted, getFailedStart, markFailed } from './exhausted';
-import { linePrefix, prefixSplitColumns, reach, workSteps } from './lines';
+import { reach, workSteps } from './lines';
 import { appendText, pushNode } from './text';
 
 // Code spans: a run of backticks up to the next run of the same length,
-// possibly on a later line. Line endings stay raw in the value, as do the
-// spaces micromark keeps at the start of later lines.
+// possibly on a later line. Line endings stay raw in the value. Whitespace at
+// the start of a line is not part of the paragraph, so not of the value.
 
 const BACKTICK = 96;
 const SPACE = 32;
@@ -104,24 +104,15 @@ function parseCodeSpan(state: InlineState): boolean {
   }
   let value = '';
   let from = open;
-  let virtual = false;
-  let virtualEnd = false;
   for (let r = state.range; r < range; r += 2) {
     const lineEnd = ranges[r + 1];
     value += text.slice(from, lineEnd) + text.slice(lineEnd, skipLineEnding(text, lineEnd));
-    const prefix = linePrefix(state, r + 2, 0);
-    const columns = prefixSplitColumns();
-    if (columns > 0) {
-      virtual = true;
-      virtualEnd = r + 2 === range && ranges[range] === close && prefix.length === columns;
-    }
-    value += prefix;
     from = ranges[r + 2];
   }
   value += text.slice(from, close);
   pushNode(state, {
     type: 'inlineCode',
-    value: strip(value, virtual, virtualEnd),
+    value: strip(value, false, false),
     position: { start: point(state.source, start), end: point(state.source, pos) },
   });
   state.range = range;

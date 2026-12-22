@@ -241,10 +241,14 @@ class Scanner {
         this.pos++;
         return value;
       }
+      if (code === LEFT_PAREN && open === LEFT_PAREN) {
+        // Only an escaped `(` can be in a title in parentheses.
+        return undefined;
+      }
       this.pos++;
       if (code === BACKSLASH && this.pos < this.end) {
         const next = text.charCodeAt(this.pos);
-        if (next === marker || next === BACKSLASH) {
+        if (next === marker || next === open || next === BACKSLASH) {
           this.pos++;
         }
       }

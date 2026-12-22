@@ -18,9 +18,10 @@ function isSchemeCharacter(code: number): boolean {
   return code === PLUS || code === DASH || code === DOT || isAsciiAlphanumeric(code);
 }
 
-/** micromark's `asciiAtext`: `#` to `'`, `*`, `+`, `-` to `9`, `=`, `?`, `A` to `Z`, `^` to `~`. */
+/** Characters before the `@` (CommonMark 6.5): `!`, `#` to `'`, `*`, `+`, `-` to `9`, `=`, `?`, `A` to `Z`, `^` to `~`. */
 function isAtext(code: number): boolean {
   return (
+    code === 33 ||
     (code >= 35 && code <= 39) ||
     code === 42 ||
     code === 43 ||
