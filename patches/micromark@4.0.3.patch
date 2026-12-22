@@ -1,5 +1,25 @@
+diff --git a/dev/lib/create-tokenizer.js b/dev/lib/create-tokenizer.js
+index b61ae359768d4541d16b40fb74a1294783ab4547..193214d08683237466cde3f62ecd44beeaf58db8 100644
+--- a/dev/lib/create-tokenizer.js
++++ b/dev/lib/create-tokenizer.js
+@@ -609,8 +609,13 @@ export function createTokenizer(parser, initialize, from) {
+ function sliceChunks(chunks, token) {
+   const startIndex = token.start._index
+   const startBufferIndex = token.start._bufferIndex
+-  const endIndex = token.end._index
+-  const endBufferIndex = token.end._bufferIndex
++  let endIndex = token.end._index
++  let endBufferIndex = token.end._bufferIndex
++  // Pairing moved the end of a run back over a chunk boundary (before a NUL).
++  if (endBufferIndex < -1) {
++    endIndex--;
++    endBufferIndex += chunks[endIndex].length + 1;
++  }
+   /** @type {Array<Chunk>} */
+   let view
+ 
 diff --git a/dev/lib/initialize/document.js b/dev/lib/initialize/document.js
-index d33c77b25c9e7bfd0f290c2adcfe9b8f70cc9ca7..9392f8e52cded41a3b8c56f3c39c3b2927f04724 100644
+index d33c77b25c9e7bfd0f290c2adcfe9b8f70cc9ca7..4947ca87c25b996c92e03762edd2f40508ae8610 100644
 --- a/dev/lib/initialize/document.js
 +++ b/dev/lib/initialize/document.js
 @@ -168,9 +168,8 @@ function initializeDocument(effects) {
@@ -23,6 +43,29 @@ index d33c77b25c9e7bfd0f290c2adcfe9b8f70cc9ca7..9392f8e52cded41a3b8c56f3c39c3b29
      // Try another.
      return documentContinued(code)
    }
+@@ -229,9 +230,12 @@ function initializeDocument(effects) {
+   /** @type {State} */
+   function flowStart(code) {
+     if (code === codes.eof) {
++      // A last line with only container prefixes is a line for the flow.
++      self.parser._lastLineExists = continued === stack.length && self.now().column !== 1
+       if (childFlow) {
+         closeFlow()
+       }
++      self.parser._lastLineExists = undefined
+ 
+       exitContainers(0)
+       effects.consume(code)
+@@ -251,7 +255,9 @@ function initializeDocument(effects) {
+   /** @type {State} */
+   function flowContinue(code) {
+     if (code === codes.eof) {
++      self.parser._lastLineExists = true
+       writeToChild(effects.exit(types.chunkFlow), true)
++      self.parser._lastLineExists = undefined
+       exitContainers(0)
+       effects.consume(code)
+       return
 diff --git a/dev/lib/initialize/text.js b/dev/lib/initialize/text.js
 index af0ff9f50e4f912acde9c93b610413e2c1419254..cdd1be98dd4ff848598b4c00c3042b5134b27891 100644
 --- a/dev/lib/initialize/text.js
@@ -54,8 +97,28 @@ index af0ff9f50e4f912acde9c93b610413e2c1419254..cdd1be98dd4ff848598b4c00c3042b51
                ? types.lineSuffix
                : types.hardBreakTrailing,
            start: {
+diff --git a/lib/create-tokenizer.js b/lib/create-tokenizer.js
+index ad8b247adbb0c5baf8686ad411ca494e467948dc..de0a2df32da031fe2d6be6044dd96e7c8622d353 100644
+--- a/lib/create-tokenizer.js
++++ b/lib/create-tokenizer.js
+@@ -521,8 +521,13 @@ export function createTokenizer(parser, initialize, from) {
+ function sliceChunks(chunks, token) {
+   const startIndex = token.start._index;
+   const startBufferIndex = token.start._bufferIndex;
+-  const endIndex = token.end._index;
+-  const endBufferIndex = token.end._bufferIndex;
++  let endIndex = token.end._index;
++  let endBufferIndex = token.end._bufferIndex;
++  // Pairing moved the end of a run back over a chunk boundary (before a NUL).
++  if (endBufferIndex < -1) {
++    endIndex--;
++    endBufferIndex += chunks[endIndex].length + 1;
++  }
+   /** @type {Array<Chunk>} */
+   let view;
+   if (startIndex === endIndex) {
 diff --git a/lib/initialize/document.js b/lib/initialize/document.js
-index 0089c9108e77c2d00e711a899ff6c8575deecf52..820dd60c9ffce9d236638cc782c242b86129460a 100644
+index 0089c9108e77c2d00e711a899ff6c8575deecf52..42852967c2c3dc191e18357124aba7b4e95f4081 100644
 --- a/lib/initialize/document.js
 +++ b/lib/initialize/document.js
 @@ -146,7 +146,8 @@ function initializeDocument(effects) {
@@ -77,8 +140,31 @@ index 0089c9108e77c2d00e711a899ff6c8575deecf52..820dd60c9ffce9d236638cc782c242b8
      // Try another.
      return documentContinued(code);
    }
+@@ -188,9 +191,12 @@ function initializeDocument(effects) {
+   /** @type {State} */
+   function flowStart(code) {
+     if (code === null) {
++      // A last line with only container prefixes is a line for the flow.
++      self.parser._lastLineExists = continued === stack.length && self.now().column !== 1
+       if (childFlow) {
+         closeFlow();
+       }
++      self.parser._lastLineExists = undefined
+       exitContainers(0);
+       effects.consume(code);
+       return;
+@@ -207,7 +213,9 @@ function initializeDocument(effects) {
+   /** @type {State} */
+   function flowContinue(code) {
+     if (code === null) {
++      self.parser._lastLineExists = true
+       writeToChild(effects.exit("chunkFlow"), true);
++      self.parser._lastLineExists = undefined
+       exitContainers(0);
+       effects.consume(code);
+       return;
 diff --git a/lib/initialize/text.js b/lib/initialize/text.js
-index f9c110be7f67d070fb9f8c12cf436dc0efabcd3b..0c99289324140640745b139e0bdc6b9a74bc3a39 100644
+index f9c110be7f67d070fb9f8c12cf436dc0efabcd3b..9ba55b90c4cd38634d2c4f6346a661c9f1d1c201 100644
 --- a/lib/initialize/text.js
 +++ b/lib/initialize/text.js
 @@ -155,11 +155,14 @@ function resolveAllLineSuffixes(events, context) {

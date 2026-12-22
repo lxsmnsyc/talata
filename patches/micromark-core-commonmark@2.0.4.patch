@@ -40,6 +40,66 @@ index b951120f88df46eeb96aa1137ca85fd6d8de3f6b..ff430e033c5d40e4bfe35746a2cd5303
        effects.consume(code)
        return emailAtext
      }
+diff --git a/dev/lib/code-fenced.js b/dev/lib/code-fenced.js
+index 69fa1f89767dadea04c4a687927d784b9b1cef57..1cc14b4d7d714c92eedaed279317f8be6c33fdf1 100644
+--- a/dev/lib/code-fenced.js
++++ b/dev/lib/code-fenced.js
+@@ -32,6 +32,8 @@ function tokenizeCodeFenced(effects, ok, nok) {
+   const closeStart = {partial: true, tokenize: tokenizeCloseStart}
+   let initialPrefix = 0
+   let sizeOpen = 0
++  // Lengths of the first and the last line ending.
++  const lineEndingSizes = [0, 0]
+   /** @type {NonNullable<Code>} */
+   let marker
+ 
+@@ -296,7 +298,7 @@ function tokenizeCodeFenced(effects, ok, nok) {
+    */
+   function beforeContentChunk(code) {
+     if (code === codes.eof || markdownLineEnding(code)) {
+-      return effects.check(nonLazyContinuation, atNonLazyBreak, after)(code)
++      return effects.check(nonLazyContinuation, atNonLazyBreak, afterContent)(code)
+     }
+ 
+     effects.enter(types.codeFlowValue)
+@@ -325,6 +327,19 @@ function tokenizeCodeFenced(effects, ok, nok) {
+     return contentChunk
+   }
+ 
++  /**
++   * After code with no closing fence. The last line is content, also when it
++   * is blank, unless nothing follows the last line ending.
++   *
++   * @type {State}
++   */
++  function afterContent(code) {
++    const token = effects.exit('codeFenced')
++    token._lastLineIsContent = code !== null || self.parser._lastLineExists === true
++    token._lineEndingSizes = lineEndingSizes
++    return ok(code)
++  }
++
+   /**
+    * After code.
+    *
+@@ -338,7 +353,7 @@ function tokenizeCodeFenced(effects, ok, nok) {
+    * @type {State}
+    */
+   function after(code) {
+-    effects.exit(types.codeFenced)
++    effects.exit('codeFenced')._lineEndingSizes = lineEndingSizes
+     return ok(code)
+   }
+ 
+@@ -358,6 +373,8 @@ function tokenizeCodeFenced(effects, ok, nok) {
+      * @type {State}
+      */
+     function startBefore(code) {
++      lineEndingSizes[1] = code === -3 ? 2 : 1
++      if (!lineEndingSizes[0]) lineEndingSizes[0] = lineEndingSizes[1]
+       assert(markdownLineEnding(code), 'expected eol')
+       effects.enter(types.lineEnding)
+       effects.consume(code)
 diff --git a/dev/lib/code-indented.js b/dev/lib/code-indented.js
 index 2d5673b26c421a3d1175d14c998b6d27e0d52695..d29a58e1b89d15e054ceb318f8d1951b2ec17ab9 100644
 --- a/dev/lib/code-indented.js
@@ -276,7 +336,7 @@ index 005ced5a1c4eb9950544e3d55543a1feba86e2f8..1689421410237925c14645403bbeb5c8
 +  }
 +}
 diff --git a/lib/attention.js b/lib/attention.js
-index 4ad162d3eb078120a83a6f3088dcd7070ee361db..43e9842f39a54cd272ac58c76705ee94d40d488a 100644
+index 4ad162d3eb078120a83a6f3088dcd7070ee361db..3f568fdcf6928e36f259ef920911d3766cd3dd2d 100644
 --- a/lib/attention.js
 +++ b/lib/attention.js
 @@ -52,7 +52,7 @@ function resolveAllAttention(events, context) {
@@ -298,7 +358,7 @@ index 4ad162d3eb078120a83a6f3088dcd7070ee361db..43e9842f39a54cd272ac58c76705ee94
      // To do: next major: move this to resolver, just like `markdown-rs`.
      const after = classifyCharacter(code);
 diff --git a/lib/autolink.js b/lib/autolink.js
-index a73d2b5c6582704ae5e5f1120fa793769df0771b..2f986abdaf17413362524078418145aea0e0090a 100644
+index a73d2b5c6582704ae5e5f1120fa793769df0771b..bf792890e3370813847e327d34880c043ba4fb5f 100644
 --- a/lib/autolink.js
 +++ b/lib/autolink.js
 @@ -160,7 +160,7 @@ function tokenizeAutolink(effects, ok, nok) {
@@ -310,6 +370,66 @@ index a73d2b5c6582704ae5e5f1120fa793769df0771b..2f986abdaf17413362524078418145ae
        effects.consume(code);
        return emailAtext;
      }
+diff --git a/lib/code-fenced.js b/lib/code-fenced.js
+index 3eae6334721a309a62f2126e785f0cc0050ed9b1..b6c14af1e1d2804c77a11baeacbd5fc000cd3f13 100644
+--- a/lib/code-fenced.js
++++ b/lib/code-fenced.js
+@@ -33,6 +33,8 @@ function tokenizeCodeFenced(effects, ok, nok) {
+   };
+   let initialPrefix = 0;
+   let sizeOpen = 0;
++  // Lengths of the first and the last line ending.
++  const lineEndingSizes = [0, 0];
+   /** @type {NonNullable<Code>} */
+   let marker;
+   return start;
+@@ -269,7 +271,7 @@ function tokenizeCodeFenced(effects, ok, nok) {
+    */
+   function beforeContentChunk(code) {
+     if (code === null || markdownLineEnding(code)) {
+-      return effects.check(nonLazyContinuation, atNonLazyBreak, after)(code);
++      return effects.check(nonLazyContinuation, atNonLazyBreak, afterContent)(code);
+     }
+     effects.enter("codeFlowValue");
+     return contentChunk(code);
+@@ -296,6 +298,19 @@ function tokenizeCodeFenced(effects, ok, nok) {
+     return contentChunk;
+   }
+ 
++  /**
++   * After code with no closing fence. The last line is content, also when it
++   * is blank, unless nothing follows the last line ending.
++   *
++   * @type {State}
++   */
++  function afterContent(code) {
++    const token = effects.exit('codeFenced')
++    token._lastLineIsContent = code !== null || self.parser._lastLineExists === true
++    token._lineEndingSizes = lineEndingSizes
++    return ok(code)
++  }
++
+   /**
+    * After code.
+    *
+@@ -309,7 +324,7 @@ function tokenizeCodeFenced(effects, ok, nok) {
+    * @type {State}
+    */
+   function after(code) {
+-    effects.exit("codeFenced");
++    effects.exit('codeFenced')._lineEndingSizes = lineEndingSizes
+     return ok(code);
+   }
+ 
+@@ -328,6 +343,8 @@ function tokenizeCodeFenced(effects, ok, nok) {
+      * @type {State}
+      */
+     function startBefore(code) {
++      lineEndingSizes[1] = code === -3 ? 2 : 1
++      if (!lineEndingSizes[0]) lineEndingSizes[0] = lineEndingSizes[1]
+       effects.enter("lineEnding");
+       effects.consume(code);
+       effects.exit("lineEnding");
 diff --git a/lib/code-indented.js b/lib/code-indented.js
 index 8b10da838c1e66e1a1eceada273aa1640a8eb142..84d3293ae27a2aceb3bc07dc2a9fbd1e5c39a504 100644
 --- a/lib/code-indented.js
@@ -400,7 +520,7 @@ index 8b10da838c1e66e1a1eceada273aa1640a8eb142..84d3293ae27a2aceb3bc07dc2a9fbd1e
 +  }
 +}
 diff --git a/lib/code-text.js b/lib/code-text.js
-index c31568e892015ff204b81f0693506bd1a20069c6..5b1abc60c543a39d26c17318b333c8db78b7b226 100644
+index c31568e892015ff204b81f0693506bd1a20069c6..6a107dce6a23913bbc2399303d1d9f88561a422b 100644
 --- a/lib/code-text.js
 +++ b/lib/code-text.js
 @@ -11,6 +11,7 @@
@@ -430,7 +550,7 @@ index c31568e892015ff204b81f0693506bd1a20069c6..5b1abc60c543a39d26c17318b333c8db
  
      // Data.
 diff --git a/lib/html-flow.js b/lib/html-flow.js
-index 4d03b502767c9f30097db18713bf51f0da3d929c..5e7f7c3aa12d94789017a287eb07203a61cd71fc 100644
+index 4d03b502767c9f30097db18713bf51f0da3d929c..0f5b032fdd66276cad66123ac33315fc7e3759b5 100644
 --- a/lib/html-flow.js
 +++ b/lib/html-flow.js
 @@ -280,7 +280,7 @@ function tokenizeHtmlFlow(effects, ok, nok) {
@@ -443,7 +563,7 @@ index 4d03b502767c9f30097db18713bf51f0da3d929c..5e7f7c3aa12d94789017a287eb07203a
  
      // ASCII alphanumerical and `-`.
 diff --git a/lib/html-text.js b/lib/html-text.js
-index a455bb09227fc88e0e72932bdd1a3daa00885910..67a561eba1bba445815731c16e25f128a35d32b0 100644
+index a455bb09227fc88e0e72932bdd1a3daa00885910..0e5baae0eaf5ecacf229f22daf8f2870cb937455 100644
 --- a/lib/html-text.js
 +++ b/lib/html-text.js
 @@ -654,7 +654,7 @@ function tokenizeHtmlText(effects, ok, nok) {

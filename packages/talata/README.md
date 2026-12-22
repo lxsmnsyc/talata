@@ -247,7 +247,7 @@ Each extension adds to a bundle only when imported: `talata/frontmatter` is 1.3 
 - Every CommonMark 0.31.2 spec example and every GFM spec example, with and without GFM, gives the same tree as the reference.
 - Every file of the benchmark corpus gives the same tree, positions included.
 - Emphasis gives the same HTML as `commonmark.js` on the texts of 3 to 7 characters over `*`, `_`, a letter, a period and a space that form one paragraph, and on 20,000 random texts with longer runs.
-- Blocks and links give the same HTML as `commonmark.js` on 8,712 combinations of three container lines and on 20,000 random documents.
+- Blocks and links give the same HTML as `commonmark.js` on 8,712 combinations of three container lines and on more than 18,000 random documents.
 - A differential fuzzer compares talata with the reference on generated documents: 1,000,000 documents gave no difference. They cover CommonMark alone, GFM, the CJK-friendly extension, and all of frontmatter, math, directives and MDX with acorn.
 
 In these tests, the reference has patches for the inputs where it does not follow the CommonMark spec (`patches/` in the repository). The next section lists them.
@@ -257,22 +257,22 @@ In these tests, the reference has patches for the inputs where it does not follo
 talata follows the CommonMark spec where the reference does not:
 
 - Emphasis compares the lengths of whole delimiter runs in the [rule of 3](https://spec.commonmark.org/0.31.2/#can-open-emphasis). The reference compares what is left of the runs after earlier pairs ([micromark#284](https://github.com/micromark/micromark/issues/284)). `3*4=*12**` gives `3*4=<em>12</em>*` in talata and `3<em>4=<em>12</em></em>` in the reference.
-- A list can start with any number, or with an empty item, unless it interrupts a paragraph. The reference also refuses these after indented code (`    a\n2. b`) and in a block quote after a paragraph (`a\n> 2. b`).
+- A list can start with any number, or with an empty item, unless it interrupts a paragraph. The reference also refuses these after indented code (`    a\n2. b`) and for a list nested in a block quote or list item right after a paragraph (`a\n> 2. b`, `a\n- 2. b`).
 - A line with only an HTML tag, such as `<b>`, continues a paragraph in a block quote or list item (`> a\n<b>`). The reference starts an HTML block.
 - Code spans and inline HTML do not keep the whitespace at the start of a line (`` ` a\n ` ``).
-- Indented code does not keep blank lines at its end, also when they have more than 4 spaces. It also continues when its first line ends a list item (`  1)\n\ta\n\tb`).
+- Indented code does not keep blank lines at its end, also when they have more than 4 spaces. It also continues when its first line ends a block quote or list item (`  1)\n\ta\n\tb`).
+- Fenced code without a closing fence keeps a blank line at its end when a block quote or list item ends it (`- ~~~\n  a\n\nb`).
 - A title in parentheses cannot hold a `(` without a backslash (`[a](b (c(d))`).
 - `[a][` and `[a][b` with a definition of `a` are a link and text.
 - Two spaces at the end of a line make a hard break after a tab too.
+- An emphasis run before a NUL character loses the markers it used. The reference keeps them in the text.
 - Email autolinks can hold a `!` (`<a!b@c.d>`).
 - Blank lines at the end of a list in a block quote do not make the list loose. Blank lines after a nested list there make the outer list loose.
 
-One difference from the spec is left. A tab at the end of a paragraph line is not in the text, as in the reference. HTML shows both the same way.
+One known difference from the spec is left. A tab at the end of a paragraph line is not in the text, as in the reference. HTML shows both the same way.
 
 Other cases that may surprise you, all of which talata reproduces from the reference:
 
-- Fenced code trims one line ending from each end of its value.
-- An emphasis run next to a NUL keeps its whole value.
 - List items end at the closing event after a child that kept its line ending.
 - After a list item whose marker line is empty, a lazy paragraph that starts with `[ ]` loses it. Its parent gets `checked`, even when that parent is the root or a block quote (`-\n[ ] a`). Setext headings and table headers in that position keep `[ ]`.
 - Strikethrough and emphasis resolve in the order of the first `~` run or `*`/`_` run in the paragraph.

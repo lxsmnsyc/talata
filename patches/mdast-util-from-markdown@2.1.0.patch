@@ -1,5 +1,5 @@
 diff --git a/dev/lib/index.js b/dev/lib/index.js
-index 59b28c9fa3f48d437268648dd8bb93618b48109a..f77ae3d19653a45144b3ffaf5bbf80efb35eccd3 100644
+index 59b28c9fa3f48d437268648dd8bb93618b48109a..bf329e642c6f7c9970d1e25c95d4d92614f25370 100644
 --- a/dev/lib/index.js
 +++ b/dev/lib/index.js
 @@ -181,9 +181,9 @@ function compiler(options) {
@@ -53,8 +53,27 @@ index 59b28c9fa3f48d437268648dd8bb93618b48109a..f77ae3d19653a45144b3ffaf5bbf80ef
                }
  
                tailEvent[1].type = types.lineEnding
+@@ -688,13 +710,16 @@ function compiler(options) {
+    * @this {CompileContext}
+    * @type {Handle}
+    */
+-  function onexitcodefenced() {
++  function onexitcodefenced(token) {
+     const data = this.resume()
+     const node = this.stack[this.stack.length - 1]
+     assert(node, 'expected node on stack')
+     assert(node.type === 'code', 'expected code on stack')
+ 
+-    node.value = data.replace(/^(\r?\n|\r)|(\r?\n|\r)$/g, '')
++    const sizes = token._lineEndingSizes
++    let value = data.slice(sizes[0])
++    if (!token._lastLineIsContent && /[\r\n]$/.test(value)) value = value.slice(0, -sizes[1])
++    node.value = value
+     this.data.flowCodeInside = undefined
+   }
+ 
 diff --git a/lib/index.js b/lib/index.js
-index f7f6ef0d07043b0cf5b835ac1b7f9751d64ff90d..ebd24dc97a25b5b35512b1eadeb9e5fb6b7a4e0c 100644
+index f7f6ef0d07043b0cf5b835ac1b7f9751d64ff90d..9b33f07515696e598c11280e1097c873148b25ec 100644
 --- a/lib/index.js
 +++ b/lib/index.js
 @@ -171,9 +171,9 @@ function compiler(options) {
@@ -108,3 +127,19 @@ index f7f6ef0d07043b0cf5b835ac1b7f9751d64ff90d..ebd24dc97a25b5b35512b1eadeb9e5fb
                }
                tailEvent[1].type = "lineEnding";
                lineIndex = tailIndex;
+@@ -605,10 +627,13 @@ function compiler(options) {
+    * @this {CompileContext}
+    * @type {Handle}
+    */
+-  function onexitcodefenced() {
++  function onexitcodefenced(token) {
+     const data = this.resume();
+     const node = this.stack[this.stack.length - 1];
+-    node.value = data.replace(/^(\r?\n|\r)|(\r?\n|\r)$/g, '');
++    const sizes = token._lineEndingSizes
++    let value = data.slice(sizes[0])
++    if (!token._lastLineIsContent && /[\r\n]$/.test(value)) value = value.slice(0, -sizes[1])
++    node.value = value;
+     this.data.flowCodeInside = undefined;
+   }
+ 

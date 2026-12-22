@@ -394,7 +394,7 @@ describe('BlockState.document', () => {
     ]);
   });
 
-  test('the last line keeps its line ending when the fence closes it', () => {
+  test('unclosed code keeps a blank last line when the container closes', () => {
     const fence = '`'.repeat(3);
     function value(text: string): string {
       return (fromMarkdown(text).children[0] as { value: string }).value;
@@ -405,14 +405,14 @@ describe('BlockState.document', () => {
       type: 'code',
       value: value(`${fence}\nx\n\n`),
     });
-    // Closed by a lazy line: no final line ending.
+    // Closed by a lazy line: the blank line before it is content too.
     const lazy = parseCollector(`> %%%\n> ${fence}\n> x\n>\nb`);
     const quote = lazy.children[0] as { children: RootContent[] };
     expect((quote.children[0] as { children: RootContent[] }).children[0]).toMatchObject({
       type: 'code',
-      value: value(`${fence}\nx\n`),
+      value: 'x\n',
     });
-    expect(value(`${fence}\nx\n\n`)).not.toBe(value(`${fence}\nx\n`));
+    expect(value(`${fence}\nx\n\n`)).toBe('x\n');
   });
 
   test('text in the source after the content sees its definitions', () => {

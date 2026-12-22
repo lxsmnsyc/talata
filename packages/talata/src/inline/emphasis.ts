@@ -84,25 +84,9 @@ export function emitRun(
   });
 }
 
-/**
- * The text left of a delimiter run after pairing. When a run that ended right
- * before a NUL lost markers from its end, the reference keeps the whole run
- * as the value (its NUL chunk boundary breaks the slice); the position is
- * still the shorter one.
- */
+/** The text left of a delimiter run after pairing. */
 function leftover(state: InlineState, delimiter: Delimiter): string {
-  const text = state.source.text;
-  const withNul = state.source.withNul;
-  if (withNul !== undefined) {
-    let end = delimiter.end;
-    while (end < text.length && text.charCodeAt(end) === delimiter.marker) {
-      end++;
-    }
-    if (end > delimiter.end && withNul.charCodeAt(end) === 0) {
-      return text.slice(delimiter.start, end);
-    }
-  }
-  return text.slice(delimiter.start, delimiter.end);
+  return state.source.text.slice(delimiter.start, delimiter.end);
 }
 
 /**

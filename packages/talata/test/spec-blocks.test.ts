@@ -17,19 +17,32 @@ const renderer = new HtmlRenderer();
  * whitespace on blank lines of code in a list item (markdown-it keeps it).
  */
 function normalize(html: string): string {
-  return html
+  const parts = html
     .replaceAll(/&quot;|&#x22;/g, '"')
     .replaceAll(/&lt;|&#x3C;/g, '<')
     .replaceAll('&#x60;', '`')
     .replaceAll('&#x26;', '&amp;')
     .replaceAll('&gt;', '>')
-    .replaceAll(' />', '>')
-    .replaceAll(/[ \t]*\t[ \t]*(?=\n|<br>)/g, '')
-    .replaceAll(/<p><\/p>|(?<=^|<code[^\n]*>)[ \t]+$/gm, '')
-    .replaceAll(/<br>\n?<code> +/g, '<br><code>')
-    .replaceAll(/\n+(?=<)|(?<=>)\n+/g, '')
-    .replaceAll(/\n+/g, '\n')
-    .trim();
+    .split(/(<pre><code.*?<\/code><\/pre>)/s);
+  let result = '';
+  for (const [index, part] of parts.entries()) {
+    if (index % 2 === 1) {
+      // Code keeps its line endings. A block of one blank line has the same
+      // tree as an empty one.
+      result += part
+        .replaceAll(/(?<=^|<code[^\n]*>)[ \t]+$/gm, '')
+        .replace(/>\n<\/code>/, '></code>');
+      continue;
+    }
+    result += part
+      .replaceAll(' />', '>')
+      .replaceAll(/[ \t]*\t[ \t]*(?=\n|<br>)/g, '')
+      .replaceAll('<p></p>', '')
+      .replaceAll(/<br>\n?<code> +/g, '<br><code>')
+      .replaceAll(/\n+(?=<|$)|(?<=>|^)\n+/g, '')
+      .replaceAll(/\n+/g, '\n');
+  }
+  return result.trim();
 }
 
 function renderOracle(markdown: string): string {
@@ -42,10 +55,11 @@ function renderTalata(markdown: string): string {
 
 const cases: Record<string, [markdown: string, html: string][]> = {
   'list starts are limited only when they interrupt a paragraph': [
-    ['    x\n2. a', '<pre><code>x</code></pre><ol start="2"><li>a</li></ol>'],
-    ['    x\n-', '<pre><code>x</code></pre><ul><li></li></ul>'],
+    ['    x\n2. a', '<pre><code>x\n</code></pre><ol start="2"><li>a</li></ol>'],
+    ['    x\n-', '<pre><code>x\n</code></pre><ul><li></li></ul>'],
     ['x\n>2.', '<p>x</p><blockquote><ol start="2"><li></li></ol></blockquote>'],
     ['x\n> 2. a', '<p>x</p><blockquote><ol start="2"><li>a</li></ol></blockquote>'],
+    ['x\n- -', '<p>x</p><ul><li><ul><li></li></ul></li></ul>'],
     ['x\n- 2. a', '<p>x</p><ul><li><ol start="2"><li>a</li></ol></li></ul>'],
     ['x\n2. a', '<p>x\n2. a</p>'],
     ['x\n-\ny', '<h2>x</h2><p>y</p>'],
@@ -62,13 +76,19 @@ const cases: Record<string, [markdown: string, html: string][]> = {
     ['x <a\n     b>', '<p>x <a\nb></p>'],
   ],
   'indented code': [
-    ['    x\n     ', '<pre><code>x</code></pre>'],
-    ['    x\n      \n    y', '<pre><code>x\ny</code></pre>'],
-    ['  1)\n\t2\n\tx', '<ol><li></li></ol><pre><code>2\nx</code></pre>'],
+    ['    x\n     ', '<pre><code>x\n</code></pre>'],
+    ['    x\n      \n    y', '<pre><code>x\n\ny\n</code></pre>'],
+    ['  1)\n\t2\n\tx', '<ol><li></li></ol><pre><code>2\nx\n</code></pre>'],
     [
       '>     a\n    b',
-      '<blockquote><pre><code>a</code></pre></blockquote><pre><code>b</code></pre>',
+      '<blockquote><pre><code>a\n</code></pre></blockquote><pre><code>b\n</code></pre>',
     ],
+  ],
+  'blank lines at the end of unclosed fenced code': [
+    ['- ~~~\n  a\n\nb', '<ul><li><pre><code>a\n\n</code></pre></li></ul><p>b</p>'],
+    ['> ~~~\n> a\n>', '<blockquote><pre><code>a\n\n</code></pre></blockquote>'],
+    ['> ~~~\n> a\n- b', '<blockquote><pre><code>a\n</code></pre></blockquote><ul><li>b</li></ul>'],
+    ['~~~\na\n', '<pre><code>a\n</code></pre>'],
   ],
   'titles in parentheses': [
     ['[a](u (b(c))', '<p>[a](u (b(c))</p>'],
@@ -86,6 +106,10 @@ const cases: Record<string, [markdown: string, html: string][]> = {
     ['x\t  \ny', '<p>x<br>y</p>'],
     ['x  \t\ny', '<p>x\ny</p>'],
     ['x\t \ny', '<p>x\ny</p>'],
+  ],
+  'emphasis runs before NUL': [
+    ['**\0a*', '<p>*<em>\uFFFDa</em></p>'],
+    ['___\0a_', '<p>__<em>\uFFFDa</em></p>'],
   ],
   'emails with an exclamation mark': [
     ['<!@c>', '<p><a href="mailto:!@c">!@c</a></p>'],

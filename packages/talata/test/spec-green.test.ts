@@ -15,8 +15,7 @@ function check(markdown: string): void {
 
 const groups: [string, string[]][] = [
   [
-    // micromark sets its interrupt flag while indented code is open, so list
-    // starts are restricted as after a paragraph (BlockState.tip).
+    // No paragraph is open, so list starts have no limits.
     'list starts after indented code',
     [
       '    a\n2. b',
@@ -38,8 +37,7 @@ const groups: [string, string[]][] = [
     ],
   ],
   [
-    // Indented code that starts on a line an open container did not match
-    // ends with that line.
+    // Indented code can start on a line that ends a container, and continue.
     'indented code on a lazy line',
     [
       '>\n    a\n    b',
@@ -59,8 +57,7 @@ const groups: [string, string[]][] = [
     ],
   ],
   [
-    // Kind 7 HTML that interrupts a lazy paragraph stays in the containers,
-    // which continue on later lines.
+    // HTML of kind 7 cannot interrupt a paragraph, so it continues a lazy one.
     'kind 7 HTML on a lazy line',
     [
       '> a\n<x>\n',
@@ -154,8 +151,7 @@ const groups: [string, string[]][] = [
     ],
   ],
   [
-    // A run that ended before a NUL and lost markers from its end keeps the
-    // whole run as its value in the reference.
+    // A run before a NUL that lost markers keeps only the rest as text.
     'emphasis next to NUL',
     [
       '**\u0000*',
