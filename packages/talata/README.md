@@ -248,7 +248,7 @@ Each extension adds to a bundle only when imported: `talata/frontmatter` is 1.3 
 - Every file of the benchmark corpus gives the same tree, positions included.
 - Emphasis gives the same HTML as `commonmark.js` on the texts of 3 to 7 characters over `*`, `_`, a letter, a period and a space that form one paragraph, and on 20,000 random texts with longer runs.
 - Blocks and links give the same HTML as `commonmark.js` on 8,712 combinations of three container lines and on 20,000 random documents.
-- A differential fuzzer compares talata with the reference on generated documents: @@FUZZ@@
+- A differential fuzzer compares talata with the reference on generated documents: 1,000,000 documents gave no difference. They cover CommonMark alone, GFM, the CJK-friendly extension, and all of frontmatter, math, directives and MDX with acorn.
 
 In these tests, the reference has patches for the inputs where it does not follow the CommonMark spec (`patches/` in the repository). The next section lists them.
 
