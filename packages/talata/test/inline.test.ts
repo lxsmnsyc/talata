@@ -96,6 +96,13 @@ const cases = [
   '<a+b:c>',
   '<x@y-.z>',
   '<x@y-z.w>',
+  // The longest scheme and email label, and one more.
+  `<${'a'.repeat(32)}:x>`,
+  `<${'a'.repeat(33)}:x>`,
+  `<a@${'b'.repeat(63)}>`,
+  `<a@${'b'.repeat(64)}>`,
+  '<ab:\x7f>',
+  '<ab:\x1f>',
   ' *a\n *b*',
   '*a  \nb*',
   '# [a](b) #',
@@ -190,10 +197,9 @@ describe('normalizeIdentifier and the test definitions agree', () => {
   });
 });
 
-// Review cases: a run that shrinks after failing the rule of three pairs
-// again inside the outer emphasis (micromark resolves a pair's inside
-// again), and line endings after a lookahead into the next line end after
-// that line's container prefixes.
+// Review cases: runs that lose markers to a pair, then fail the rule of three
+// by their whole length, and line endings after a lookahead into the next
+// line end after that line's container prefixes.
 const reviewCases = [
   '_**a****b*_',
   '*__a____b_*',

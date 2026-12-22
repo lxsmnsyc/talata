@@ -1,19 +1,23 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import type { Root } from 'mdast';
+import type { Root, RootContent } from 'mdast';
 import { describe, expect, it } from 'vitest';
 import { check } from './check';
-import { allFeatures, featureNames, supported } from './features';
+import { parseReference, parseTalata } from '../parsers';
+import type { ExtensionName } from '../parsers';
+import { allFeatures, featureNames, supported, withExtensions } from './features';
+import type { Features } from './features';
 import { generateDocument } from './generate';
 import { mutate } from './mutate';
 import { createRandom } from './random';
-import { parseTalata } from '../parsers';
-import { runFuzz } from './run';
+import { documentAt, loadSeeds, runFuzz } from './run';
 import shrink from './shrink';
 import { createTimedCheck, referenceTimeout } from './timed-check';
 
 interface Fixture {
   input: string;
   gfm: boolean;
+  /** Extensions of the run that found it. Fixtures from before the CLI saved them have none. */
+  extensions?: ExtensionName[];
 }
 
 function isFixture(value: unknown): value is Fixture {
@@ -25,6 +29,23 @@ function isFixture(value: unknown): value is Fixture {
     'gfm' in value &&
     typeof value.gfm === 'boolean'
   );
+}
+
+/** Adds the node types of `node` to `types`, with the forms of code and links that MDX turns off. */
+function collectTypes(node: Root | RootContent, value: string, types: Set<string>): void {
+  const first = value.charAt(node.position?.start.offset ?? 0);
+  if (node.type === 'code') {
+    types.add(first === '`' || first === '~' ? 'fenced code' : 'indented code');
+  } else if (node.type === 'link' && first === '<') {
+    types.add('autolink');
+  } else {
+    types.add(node.type);
+  }
+  if ('children' in node) {
+    for (const child of node.children) {
+      collectTypes(child, value, types);
+    }
+  }
 }
 
 // Minimized failures the fuzzer saved. Each one must pass once the bug is fixed.
@@ -48,36 +69,68 @@ describe('fuzz fixtures', () => {
     expect(readdirSync(new URL('./fixtures/', import.meta.url))).toContain('.gitkeep');
   });
   for (const { name, fixture } of fixtures) {
-    // A fixture that talata does not support yet is skipped by the filter. It
-    // is replayed with every feature and expected to fail, so it stays visible.
-    // Once its flag is on, it runs as a normal test.
-    const pending = check(fixture.input, fixture.gfm, supported).kind === 'skip';
-    const run = pending ? it.fails : it;
-    run(`${name}${pending ? ' (feature off)' : ''}`, () => {
-      expect(check(fixture.input, fixture.gfm, allFeatures()).kind).toBe('equal');
-    });
+    // Without a saved list, replay with every extension and with none. MDX
+    // rejects some of these inputs, and then only the errors are compared.
+    const lists =
+      fixture.extensions === undefined ? [supported.extensions, []] : [fixture.extensions];
+    for (const extensions of lists) {
+      it(`${name} (${extensions.join(' ') || 'no extensions'})`, () => {
+        const outcome = check(fixture.input, fixture.gfm, withExtensions(extensions));
+        expect(outcome).toEqual({ kind: 'equal' });
+      });
+    }
   }
 });
 
+// MDX is among the supported extensions. It turns off HTML, indented code and
+// autolinks, and rejects most generated documents, so the core and the
+// CJK-friendly rules need runs of their own.
+const smokeRuns: [name: string, features: Features, gfm: boolean][] = [
+  ['every extension', supported, true],
+  ['no extensions', withExtensions([]), true],
+  ['no extensions, no gfm', withExtensions([]), false],
+  ['cjkFriendly', withExtensions(['cjkFriendly']), true],
+  ['cjkFriendly, no gfm', withExtensions(['cjkFriendly']), false],
+];
+
 describe('fuzz smoke run', () => {
-  it('finds no difference in 500 documents', () => {
-    const report = runFuzz({
-      count: 500,
-      seed: 1,
-      start: 0,
-      gfm: true,
-      features: supported,
-      maxFailures: 2,
-      shrinkBudget: 2000,
-      // Spec examples only, so the documents do not depend on the corpus download.
-      corpus: false,
-      // One pathological document can take the reference parser 600 ms.
-      pathological: false,
-    });
-    expect(report.reported.map((failure) => failure.minimized)).toEqual([]);
-    expect(report.failures).toBe(0);
-    // Most documents must be compared, or the filter hides everything.
-    expect(report.compared).toBeGreaterThan(report.documents / 2);
+  for (const [name, features, gfm] of smokeRuns) {
+    it(`finds no difference in 1,000 documents: ${name}`, () => {
+      const report = runFuzz({
+        count: 1000,
+        seed: 1,
+        start: 0,
+        gfm,
+        features,
+        maxFailures: 2,
+        shrinkBudget: 2000,
+        // Spec examples only, so the documents do not depend on the corpus download.
+        corpus: false,
+        // One pathological document can take the reference parser 600 ms.
+        pathological: false,
+      });
+      expect(report.reported.map((failure) => failure.minimized)).toEqual([]);
+      expect(report.failures).toBe(0);
+      // Most documents must be compared, or the filter hides everything.
+      expect(report.compared).toBeGreaterThan(report.documents / 2);
+    }, 60000);
+  }
+
+  it('reaches every core construct without extensions', () => {
+    const features = withExtensions([]);
+    const seeds = loadSeeds(false);
+    const counts: Record<string, number> = {};
+    for (let index = 0; index < 1000; index++) {
+      const value = documentAt(1, index, features, seeds, false);
+      const types = new Set<string>();
+      collectTypes(parseReference(value, true), value, types);
+      for (const type of types) {
+        counts[type] = (counts[type] ?? 0) + 1;
+      }
+    }
+    for (const type of ['html', 'indented code', 'fenced code', 'autolink', 'emphasis', 'table']) {
+      expect([type, (counts[type] ?? 0) >= 20]).toEqual([type, true]);
+    }
   }, 60000);
 
   it('sees a changed value and a changed position', () => {

@@ -52,6 +52,11 @@ export const supported: Features = {
   extensions: readyExtensions(),
 };
 
+/** The supported features with only these extensions in use. */
+export function withExtensions(extensions: ExtensionName[]): Features {
+  return { ...supported, extensions };
+}
+
 export function allFeatures(): Features {
   return {
     atx: true,

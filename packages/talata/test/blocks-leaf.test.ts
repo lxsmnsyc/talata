@@ -133,6 +133,10 @@ const cases: Record<string, string[]> = {
     'a\n    b',
     '# a\n    b',
     '    a\n',
+    // A last line with only its indentation, after each line ending.
+    '    a\n    ',
+    '    a\r    ',
+    '    a\r\n    ',
     '    a\nb',
     '    a\n# b',
     '    a\n    ',
