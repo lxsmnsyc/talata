@@ -135,7 +135,7 @@
     "mdast-util-mdx": "^3.0.0",
     "mdast-util-to-hast": "^13.2.0",
     "micromark-extension-cjk-friendly": "^2.0.2",
-    "micromark-extension-cjk-friendly-gfm-strikethrough": "^2.0.1",
+    "micromark-extension-cjk-friendly-gfm-strikethrough": "^2.0.2",
     "micromark-extension-cjk-friendly-util": "^3.0.1",
     "micromark-extension-directive": "^4.0.0",
     "micromark-extension-frontmatter": "^2.0.0",
