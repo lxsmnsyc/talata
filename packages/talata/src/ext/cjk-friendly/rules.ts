@@ -105,18 +105,19 @@ function parseTildes(state: InlineState): boolean {
     return true;
   }
   const { before, beforePrimary, after } = readSides(state, start, pos);
+  const beforeNonCjkPunctuation = isNonCjkPunctuation(beforePrimary);
   const beforeSpaceOrNonCjkPunctuation =
-    isNonCjkPunctuation(beforePrimary) || (beforePrimary & WHITESPACE) !== 0;
+    beforeNonCjkPunctuation || (beforePrimary & WHITESPACE) !== 0;
   const afterSpaceOrNonCjkPunctuation = isNonCjkPunctuation(after) || (after & WHITESPACE) !== 0;
   const beforeCjkOrIvs = (beforePrimary & CJK) !== 0 || before === IVS;
-  // The util compares the plain classes here, so CJK punctuation does not
-  // count as punctuation.
+  // The util compares the plain class here, so CJK punctuation after the run
+  // does not count as punctuation.
   const canOpen =
     !afterSpaceOrNonCjkPunctuation ||
     (after === PUNCTUATION && (beforeSpaceOrNonCjkPunctuation || beforeCjkOrIvs));
   const canClose =
     !beforeSpaceOrNonCjkPunctuation ||
-    (before === PUNCTUATION && (afterSpaceOrNonCjkPunctuation || (after & CJK) !== 0));
+    (beforeNonCjkPunctuation && (afterSpaceOrNonCjkPunctuation || (after & CJK) !== 0));
   emitRun(state, TILDE, start, pos, canOpen, canClose);
   return true;
 }

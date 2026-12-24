@@ -2,7 +2,7 @@ import type { ExtensionFuzz } from './ext';
 
 // Characters whose class the CJK-friendly rules read differently: CJK letters
 // and punctuation, Hangul, a supplementary ideograph, variation selectors,
-// curly quotes, full-width forms and an emoji.
+// curly quotes, full-width forms, an emoji and a symbol in text presentation.
 const pieces = [
   '漢',
   'か',
@@ -21,6 +21,7 @@ const pieces = [
   'Ａ',
   '！',
   '😀',
+  '♠\ufe0e',
   '　',
 ];
 

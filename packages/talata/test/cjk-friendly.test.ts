@@ -102,6 +102,16 @@ const inputs = [
   '\0\ufe01_か_',
   '漢\0\ufe00_か_',
   '~\0\ufe01~',
+  // From lxsmnsyc/talata#45: a closing run looks past a variation selector.
+  '~~♠\ufe0e~~漢',
+  '~~♠\ufe0e~~A',
+  '~~♠~~漢',
+  '漢~~♠\ufe0e~~漢',
+  '~~♠\ufe0e~~',
+  '~~♠\ufe0e~~ x',
+  '~~♠\ufe0e~~.',
+  '~~(a)\ufe00~~漢',
+  '~♠\ufe0e~漢',
 ];
 
 describe('reference examples', () => {
@@ -177,6 +187,19 @@ describe('random documents', () => {
         value += random.pick(alphabet);
       }
       expectSame(value, i % 2 === 0);
+    }
+  }, 60000);
+
+  it('match the reference for strikethrough next to variation selectors', () => {
+    const random = createRandom(45);
+    const pieces = ['~', '~~', '♠', '(', ')', '。', '漢', 'a', ' ', '\ufe00', '\ufe01', '\ufe0e'];
+    for (let i = 0; i < 3000; i++) {
+      let value = '';
+      const length = 3 + random.int(6);
+      for (let j = 0; j < length; j++) {
+        value += random.pick(pieces);
+      }
+      expectSame(value, true);
     }
   }, 60000);
 });

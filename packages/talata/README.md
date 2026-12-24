@@ -128,7 +128,7 @@ The content of a container directive is parsed as a document of its own, after t
 
 ### CJK-friendly emphasis
 
-In CommonMark, `**` next to Chinese, Japanese or Korean punctuation often does not open or close: `**「強調」**です` stays plain text. `cjkFriendly()` uses the delimiter rules of [markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) instead, so that input gives `strong`. It replaces `remark-cjk-friendly`, and with `gfm: true` also `remark-cjk-friendly-gfm-strikethrough`. The tree matches `micromark-extension-cjk-friendly` 2.0.2 and `micromark-extension-cjk-friendly-gfm-strikethrough` 2.0.1, except for the [cases where talata follows the CommonMark spec](#differences-from-the-reference).
+In CommonMark, `**` next to Chinese, Japanese or Korean punctuation often does not open or close: `**「強調」**です` stays plain text. `cjkFriendly()` uses the delimiter rules of [markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly) instead, so that input gives `strong`. It replaces `remark-cjk-friendly`, and with `gfm: true` also `remark-cjk-friendly-gfm-strikethrough`. The tree matches `micromark-extension-cjk-friendly` 2.0.2 and `micromark-extension-cjk-friendly-gfm-strikethrough` 2.0.2, except for the [cases where talata follows the CommonMark spec](#differences-from-the-reference).
 
 ```js
 import { fromMarkdown } from 'talata';
