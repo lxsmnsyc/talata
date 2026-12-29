@@ -1,5 +1,5 @@
 import type { Delete, Emphasis, PhrasingContent, Strong, Text } from 'mdast';
-import { ASTERISK, UNDERSCORE } from '../core/chars';
+import { ASTERISK, UNDERSCORE, codePointAt, codePointBefore } from '../core/chars';
 import type { Delimiter, InlineRule, InlineState } from '../core/inline';
 import { DEAD_BRACKET, nodeIndex, resolveSpan } from '../core/inline';
 import { point } from '../core/source';
@@ -30,8 +30,8 @@ function parseRun(state: InlineState): boolean {
     pos++;
   }
   // The edges of a range count as whitespace, as micromark's line endings do.
-  const previous = start === state.ranges[state.range] ? -1 : text.charCodeAt(start - 1);
-  const next = pos === end ? -1 : text.charCodeAt(pos);
+  const previous = codePointBefore(text, start, state.ranges[state.range]);
+  const next = codePointAt(text, pos, end);
   const before = previous === -1 ? WHITESPACE : classifyCharacter(previous);
   const after = next === -1 ? WHITESPACE : classifyCharacter(next);
   // With GFM, a `~` next to the run counts like a letter (micromark's

@@ -1,4 +1,4 @@
-import { ASTERISK, UNDERSCORE } from '../../core/chars';
+import { ASTERISK, UNDERSCORE, codePointAt, codePointBefore } from '../../core/chars';
 import type { InlineRule, InlineState } from '../../core/inline';
 import emphasis, { emitRun, resolveEmphasis } from '../../inline/emphasis';
 import autolinkLiteral, { parseAutolinkLiteralAfterAttention } from '../../gfm/autolink-literal';
@@ -12,8 +12,6 @@ import {
   WHITESPACE,
   classifyCodePoint,
   classifyPreceding,
-  codePointAt,
-  codePointBefore,
   isNonCjkPunctuation,
 } from './classify';
 

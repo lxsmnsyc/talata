@@ -1,10 +1,10 @@
+import { codePointBefore } from '../../core/chars';
 import { classifyCharacter } from '../../inline/classify';
 import { widths } from './width';
 
 // Character classes of the CJK-friendly emphasis rules, as
-// micromark-extension-cjk-friendly-util computes them. Unlike the core
-// classes, these work on whole code points, so a supplementary ideograph
-// counts as CJK. The values are bit sets with the util's numbers, so tests
+// micromark-extension-cjk-friendly-util computes them.
+// A supplementary ideograph counts as CJK. The values are bit sets with the util's numbers, so tests
 // can compare them directly.
 
 export const WHITESPACE = 1;
@@ -77,42 +77,6 @@ export function classifyCodePoint(code: number): number {
     value |= PUNCTUATION;
   }
   return value;
-}
-
-/**
- * The code point that ends at `end` in `text`, not reading before `floor`,
- * or -1 when `end` is `floor`. A surrogate pair counts as one code point.
- */
-export function codePointBefore(text: string, end: number, floor: number): number {
-  if (end === floor) {
-    return -1;
-  }
-  const low = text.charCodeAt(end - 1);
-  if (low >= 0xdc00 && low <= 0xdfff && end - 2 >= floor) {
-    const high = text.charCodeAt(end - 2);
-    if (high >= 0xd800 && high <= 0xdbff) {
-      return (high - 0xd800) * 0x400 + low - 0xdc00 + 0x10000;
-    }
-  }
-  return low;
-}
-
-/**
- * The code point that starts at `start` in `text`, not reading at or past
- * `ceiling`, or -1 when `start` is `ceiling`.
- */
-export function codePointAt(text: string, start: number, ceiling: number): number {
-  if (start === ceiling) {
-    return -1;
-  }
-  const high = text.charCodeAt(start);
-  if (high >= 0xd800 && high <= 0xdbff && start + 1 < ceiling) {
-    const low = text.charCodeAt(start + 1);
-    if (low >= 0xdc00 && low <= 0xdfff) {
-      return (high - 0xd800) * 0x400 + low - 0xdc00 + 0x10000;
-    }
-  }
-  return high;
 }
 
 /**

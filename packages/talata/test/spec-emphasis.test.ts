@@ -36,6 +36,18 @@ describe('rule of 3 with runs that lost markers', () => {
   }
 });
 
+describe('supplementary characters next to emphasis markers', () => {
+  for (const text of ['a**a𝜵**a', 'a**𝜵a**a', 'a**𐬻a**a', 'a**a𐬻**a']) {
+    it(text, () => {
+      expect(renderTalata(text)).toBe(`<p>${text}</p>`);
+    });
+  }
+
+  it('treats a supplementary letter like a letter', () => {
+    expect(renderTalata('a**𐐀**a')).toBe('<p>a<strong>𐐀</strong>a</p>');
+  });
+});
+
 describe('spec examples', () => {
   for (const example of specExamples) {
     if (example.section !== 'Emphasis and strong emphasis') {
