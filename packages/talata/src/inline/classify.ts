@@ -1,6 +1,4 @@
-// Character classes used by inline rules, matching micromark-util-character.
-// micromark classifies one UTF-16 code unit at a time, so a surrogate half is
-// neither whitespace nor punctuation.
+// Character classes used by inline rules.
 
 export const OTHER = 0;
 export const WHITESPACE = 1;
@@ -24,7 +22,7 @@ export function isAsciiAlpha(code: number): boolean {
   return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
 }
 
-// Only for code units above ASCII, which are rare next to delimiters.
+// Only for code points above ASCII, which are rare next to delimiters.
 const unicodePunctuation = /\p{P}|\p{S}/u;
 
 /** Whitespace, punctuation or other, as micromark-util-classify-character does. */
@@ -49,5 +47,5 @@ export function classifyCharacter(code: number): number {
   ) {
     return WHITESPACE;
   }
-  return unicodePunctuation.test(String.fromCharCode(code)) ? PUNCTUATION : OTHER;
+  return unicodePunctuation.test(String.fromCodePoint(code)) ? PUNCTUATION : OTHER;
 }
